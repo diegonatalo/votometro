@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { loadNational, loadStates } from "@/lib/data";
+import { loadNational, loadOvertime, loadStates } from "@/lib/data";
 import { EXPECTED, UFS } from "@/lib/meta";
-import { validateAll } from "@/lib/validation";
-import type { MunicipalitiesFile, MunicipalityTuple, NationalFile, State, StatesFile, Tally } from "@/types";
+import { validateAll, validateOvertime } from "@/lib/validation";
+import type { MunicipalitiesFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, State, StatesFile, Tally } from "@/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -45,11 +45,12 @@ const fixture = () => {
   const rows: MunicipalityTuple[] = states.map((s) => [
     s.ibgeCode + "00001", "Município", s.uf, s.lula, s.flavio, s.blank, s.nullVotes, s.eligible, s.turnout, s.abstentions, s.sections, s.countedSections, s.notInstalled,
   ]);
-  return { nationalFile, statesFile: { meta, states } as StatesFile, munisFile: { meta, rows } as MunicipalitiesFile };
+  const overtimeFile: OvertimeFile = { status: "unavailable", meta, brasiliaCutoff: "17:00", reason: "BUs ainda não publicados" };
+  return { nationalFile, statesFile: { meta, states } as StatesFile, munisFile: { meta, rows } as MunicipalitiesFile, overtimeFile };
 };
 
 const errorsOf = (f: ReturnType<typeof fixture>) =>
-  validateAll(f.nationalFile, f.statesFile, f.munisFile).filter((c) => c.level === "error");
+  validateAll(f.nationalFile, f.statesFile, f.munisFile, f.overtimeFile).filter((c) => c.level === "error");
 
 describe("validateAll", () => {
   it("não acusa erro quando os dados batem com os totais de referência", () => {
@@ -58,7 +59,7 @@ describe("validateAll", () => {
 
   it("devolve também as linhas informativas", () => {
     const f = fixture();
-    const levels = validateAll(f.nationalFile, f.statesFile, f.munisFile).map((c) => c.level);
+    const levels = validateAll(f.nationalFile, f.statesFile, f.munisFile, f.overtimeFile).map((c) => c.level);
     expect(levels).toContain("ok");
     expect(levels).toContain("info");
   });
@@ -94,6 +95,130 @@ describe("validateAll", () => {
   });
 });
 
+const group = (t: Pick<Tally, keyof OvertimeGroup>): OvertimeGroup => ({
+  sections: t.sections, lula: t.lula, flavio: t.flavio, blank: t.blank, nullVotes: t.nullVotes, turnout: t.turnout,
+});
+const minus = (a: OvertimeGroup, b: OvertimeGroup) => group({
+  sections: a.sections - b.sections, lula: a.lula - b.lula, flavio: a.flavio - b.flavio,
+  blank: a.blank - b.blank, nullVotes: a.nullVotes - b.nullVotes, turnout: a.turnout - b.turnout,
+});
+
+/** overtime.json coerente com o fixture: 10 seções de SP fecharam depois do horário. */
+const withOvertime = () => {
+  const f = fixture();
+  const after = { sections: 10, lula: 6, flavio: 3, blank: 0, nullVotes: 0, turnout: 9 };
+  const none = group({ sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0 });
+  const byState = Object.fromEntries(f.statesFile.states.map((s) => {
+    const a = s.uf === "SP" ? after : none;
+    return [s.uf, { after: a, upTo: minus(group(s), a) }];
+  }));
+  const sum = (k: "after" | "upTo") => Object.values(byState).reduce((acc, g) => group({
+    sections: acc.sections + g[k].sections, lula: acc.lula + g[k].lula, flavio: acc.flavio + g[k].flavio,
+    blank: acc.blank + g[k].blank, nullVotes: acc.nullVotes + g[k].nullVotes, turnout: acc.turnout + g[k].turnout,
+  }), none);
+  const sp = f.munisFile.rows.find((r) => r[2] === "SP")![0];
+  const overtime: OvertimeFile = {
+    status: "available", round: 2, meta, brasiliaCutoff: "17:00",
+    total: { after: sum("after"), upTo: sum("upTo"), noTime: 0 },
+    thresholds: [{ minutes: 1, sections: 30 }, { minutes: 5, sections: 20 }, { minutes: 15, sections: 10 }, { minutes: 30, sections: 4 }, { minutes: 60, sections: 0 }],
+    byState,
+    byMunicipality: { [sp]: [10, 6, 3, 9] },
+  };
+  return { ...f, overtimeFile: overtime, overtime };
+};
+
+const overtimeErrors = (f: ReturnType<typeof withOvertime>) =>
+  validateOvertime(f.overtime, f.nationalFile, f.statesFile, f.munisFile).filter((c) => c.level === "error");
+
+describe("validateOvertime", () => {
+  it("não acusa erro quando os BUs batem com o nacional menos o exterior", () => {
+    const f = withOvertime();
+    expect(overtimeErrors(f)).toEqual([]);
+    expect(errorsOf(f)).toEqual([]);
+  });
+
+  it("arquivo indisponível vira só uma linha informativa", () => {
+    const f = fixture();
+    expect(validateOvertime(f.overtimeFile, f.nationalFile, f.statesFile, f.munisFile)).toEqual([
+      { level: "info", text: "Depois das 17h: indisponível (BUs ainda não publicados)" },
+    ]);
+  });
+
+  it("acusa arquivo disponível sem os totais", () => {
+    const f = withOvertime();
+    delete f.overtime.byState;
+    expect(overtimeErrors(f)[0]?.text).toContain("sem total");
+  });
+
+  it("acusa total que não bate com o nacional menos o exterior", () => {
+    const f = withOvertime();
+    f.overtime.total!.upTo.lula -= 5;
+    f.overtime.byState!.SP!.upTo.lula -= 5;
+    const texts = overtimeErrors(f).map((e) => e.text);
+    expect(texts.some((t) => t.includes("nacional − exterior (lula)"))).toBe(true);
+    expect(texts.some((t) => t.includes("states.json: SP"))).toBe(true);
+  });
+
+  it("acusa seção faltando nos BUs", () => {
+    const f = withOvertime();
+    f.overtime.total!.upTo.sections -= 1;
+    expect(overtimeErrors(f).some((e) => e.text.includes("seções nos BUs"))).toBe(true);
+  });
+
+  it("acusa contagem negativa", () => {
+    const f = withOvertime();
+    f.overtime.byMunicipality![Object.keys(f.overtime.byMunicipality!)[0]!]![3] = -1;
+    expect(overtimeErrors(f).some((e) => e.text.includes("negativa"))).toBe(true);
+  });
+
+  it("acusa UF desconhecida ou faltando", () => {
+    const f = withOvertime();
+    f.overtime.byState!.XX = f.overtime.byState!.AC!;
+    delete f.overtime.byState!.AC;
+    expect(overtimeErrors(f).some((e) => e.text.includes("≠ as 27 UFs"))).toBe(true);
+  });
+
+  it("acusa soma das UFs diferente do total", () => {
+    const f = withOvertime();
+    f.overtime.byState!.SP!.after.flavio += 1;
+    f.overtime.byState!.SP!.after.turnout += 1;
+    expect(overtimeErrors(f).some((e) => e.text.includes("soma das UFs ≠ total (flavio, turnout)"))).toBe(true);
+  });
+
+  it("acusa votos que não somam o comparecimento", () => {
+    const f = withOvertime();
+    f.overtime.total!.after.blank += 1;
+    expect(overtimeErrors(f).some((e) => e.text.includes("votos ≠ comparecimento"))).toBe(true);
+  });
+
+  it("acusa município desconhecido, acima do total ou que não fecha com a UF", () => {
+    const f = withOvertime();
+    f.overtime.byMunicipality!["9999999"] = [1, 1, 0, 1];
+    const sp = Object.keys(f.overtime.byMunicipality!)[0]!;
+    f.overtime.byMunicipality![sp]![0] = 1e9;
+    const texts = overtimeErrors(f).map((e) => e.text);
+    expect(texts.some((t) => t.includes("IBGE desconhecido"))).toBe(true);
+    expect(texts.some((t) => t.includes("acima do total"))).toBe(true);
+    expect(texts.some((t) => t.includes("soma dos municípios ≠ UF em SP"))).toBe(true);
+  });
+
+  it("acusa limiar do corte diferente das seções depois do horário", () => {
+    const f = withOvertime();
+    f.overtime.thresholds![2]!.sections = 9;
+    expect(overtimeErrors(f).some((e) => e.text.includes("limiares"))).toBe(true);
+  });
+
+  it("com seções sem horário, confere as seções e só informa os votos", () => {
+    const f = withOvertime();
+    f.overtime.total!.noTime = 1;
+    f.overtime.total!.upTo.sections -= 1;
+    f.overtime.byState!.SP!.upTo.sections -= 1;
+    const checks = validateOvertime(f.overtime, f.nationalFile, f.statesFile, f.munisFile);
+    expect(checks.filter((c) => c.level === "error")).toEqual([]);
+    expect(checks.some((c) => c.level === "info" && c.text.includes("sem horário"))).toBe(true);
+  });
+});
+
 describe("dados publicados", () => {
   it("public/data bate com os totais de referência (o mesmo que roda no build)", () => {
     const readJson = <T>(file: string) =>
@@ -102,6 +227,7 @@ describe("dados publicados", () => {
       loadNational(),
       loadStates(),
       readJson<MunicipalitiesFile>("municipios.json"),
+      loadOvertime(),
     ).filter((c) => c.level === "error");
     expect(errors).toEqual([]);
   });

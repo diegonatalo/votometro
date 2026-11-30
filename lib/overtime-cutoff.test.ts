@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import {
+  addOvertimeSections,
+  closingDelay,
+  emptyOvertimeTotals,
+  isAfterCutoff,
+  minutesOfDay,
+  modeOpeningHours,
+  splitCsv,
+  type BuSection,
+} from "@/lib/overtime-cutoff";
+
+const hm = (h: number, m = 0) => h * 60 + m;
+
+const sec = (mun: string, opens: number, closes: number, votes: Partial<BuSection> = {}): BuSection => ({
+  mun, opens, closes, turnout: 10, lula: 4, flavio: 3, blank: 1, nullVotes: 2, ...votes,
+});
+
+describe("splitCsv", () => {
+  it("separa por ponto e vírgula e tira as aspas", () => {
+    expect(splitCsv('"SP";"71072";"Presidente"')).toEqual(["SP", "71072", "Presidente"]);
+  });
+
+  it("mantém ponto e vírgula dentro de aspas e desfaz aspas escapadas", () => {
+    expect(splitCsv('"a;b";"diz ""oi""";')).toEqual(["a;b", 'diz "oi"', ""]);
+  });
+});
+
+describe("minutesOfDay", () => {
+  it("converte a data e hora do BU em minutos do dia, com os segundos", () => {
+    expect(minutesOfDay("2026-10-25 17:20:30")).toBe(hm(17, 20) + 0.5);
+    expect(minutesOfDay("2026-10-25 08:00")).toBe(hm(8));
+  });
+
+  it("devolve NaN quando o BU não traz o horário", () => {
+    expect(minutesOfDay("")).toBeNaN();
+    expect(minutesOfDay(undefined)).toBeNaN();
+    expect(minutesOfDay("2026-10-25")).toBeNaN();
+  });
+});
+
+describe("modeOpeningHours", () => {
+  it("usa a hora cheia de abertura mais comum de cada município", () => {
+    const m = modeOpeningHours([
+      sec("1", hm(8, 0), NaN), sec("1", hm(8, 2), NaN), sec("1", hm(7, 58), NaN),
+      sec("2", hm(7, 1), NaN), sec("2", hm(7, 5), NaN), sec("2", hm(8, 1), NaN),
+    ]);
+    expect(m.get("1")).toBe(8);
+    expect(m.get("2")).toBe(7);
+  });
+
+  it("em empate, fica a hora que apareceu primeiro", () => {
+    expect(modeOpeningHours([sec("1", hm(7, 59), NaN), sec("1", hm(8, 1), NaN)]).get("1")).toBe(7);
+    expect(modeOpeningHours([sec("1", hm(8, 1), NaN), sec("1", hm(7, 59), NaN)]).get("1")).toBe(8);
+  });
+
+  it("ignora seções sem horário de abertura", () => {
+    const m = modeOpeningHours([sec("1", NaN, NaN), sec("1", NaN, NaN), sec("1", hm(8, 3), NaN), sec("2", NaN, NaN)]);
+    expect(m.get("1")).toBe(8);
+    expect(m.has("2")).toBe(false);
+  });
+});
+
+describe("closingDelay e isAfterCutoff", () => {
+  it("abertura padrão às 8h: o horário termina às 17h e a tolerância é de 15 min", () => {
+    expect(closingDelay(hm(17, 10), 8)).toBe(10);
+    expect(isAfterCutoff(closingDelay(hm(17, 15), 8)!)).toBe(false);
+    expect(isAfterCutoff(closingDelay(hm(17, 16), 8)!)).toBe(true);
+  });
+
+  it("município com horário diferente (abre às 7h na hora local): o fim é 16h locais", () => {
+    expect(closingDelay(hm(16, 20), 7)).toBe(20);
+    expect(isAfterCutoff(closingDelay(hm(16, 5), 7)!)).toBe(false);
+  });
+
+  it("sem horário de encerramento ou sem abertura conhecida, não classifica", () => {
+    expect(closingDelay(NaN, 8)).toBeNull();
+    expect(closingDelay(hm(17, 30), undefined)).toBeNull();
+  });
+});
+
+describe("addOvertimeSections", () => {
+  it("separa as seções pelo corte, soma por UF, por município e conta as sem horário", () => {
+    const acc = emptyOvertimeTotals();
+    const ibge: Record<string, string> = { "1": "3500001", "2": "3500002" };
+    addOvertimeSections(acc, "SP", [
+      sec("1", hm(8), hm(17, 5)),
+      sec("1", hm(8), hm(17, 40), { lula: 9, flavio: 1, turnout: 12 }),
+      sec("1", hm(8), NaN),
+      // Município 2 abre às 7h locais: 16h30 é 30 min depois do horário.
+      sec("2", hm(7), hm(16, 30)),
+      sec("3", NaN, hm(18)),
+    ], (mun) => ibge[mun]);
+
+    expect(acc.total.noTime).toBe(2);
+    expect(acc.total.after).toEqual({ sections: 2, lula: 13, flavio: 4, blank: 2, nullVotes: 4, turnout: 22 });
+    expect(acc.total.upTo.sections).toBe(1);
+    expect(acc.byState.SP).toEqual({ after: acc.total.after, upTo: acc.total.upTo });
+    expect(acc.byMunicipality).toEqual({ "3500001": [1, 9, 1, 12], "3500002": [1, 4, 3, 10] });
+    expect(acc.thresholds.map((t) => t.sections)).toEqual([3, 2, 2, 1, 0]);
+  });
+});
