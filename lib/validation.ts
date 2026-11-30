@@ -1,6 +1,7 @@
-import { EXPECTED } from "./meta";
+import { EXPECTED, UFS } from "./meta";
+import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
-import type { MunicipalitiesFile, NationalFile, StatesFile, Tally } from "@/types";
+import type { MunicipalitiesFile, NationalFile, OvertimeFile, OvertimeGroup, StatesFile, Tally } from "@/types";
 
 export type Check = {
   level: "ok" | "error" | "info";
@@ -11,7 +12,7 @@ const eq = (a: number, b: number) => a === b;
 const n = (x: number) => x.toLocaleString("pt-BR");
 
 /** Valida os arquivos gerados contra os totais nacionais conferidos. */
-export function validateAll(national: NationalFile, states: StatesFile, munis: MunicipalitiesFile): Check[] {
+export function validateAll(national: NationalFile, states: StatesFile, munis: MunicipalitiesFile, overtime: OvertimeFile): Check[] {
   const out: Check[] = [];
   const check = (cond: boolean, ok: string, err: string) => out.push(cond ? { level: "ok", text: ok } : { level: "error", text: err });
   const info = (text: string) => out.push({ level: "info", text });
@@ -51,5 +52,115 @@ export function validateAll(national: NationalFile, states: StatesFile, munis: M
   for (const e of states.states) wins[winner(e)]++;
   info(`Estados vencidos: Lula ${wins.lula}, Flávio ${wins.flavio}, empate ${wins.tie}`);
   info(`Aptos ${n(nat.eligible)}; comparecimento ${n(nat.turnout)} (${((nat.turnout / nat.eligible) * 100).toFixed(2).replace(".", ",")}%)`);
+  out.push(...validateOvertime(overtime, national, states, munis));
+  return out;
+}
+
+const GROUP_KEYS = ["sections", "lula", "flavio", "blank", "nullVotes", "turnout"] as const;
+const isCount = (x: number) => Number.isInteger(x) && x >= 0;
+const addGroups = (a: OvertimeGroup, b: OvertimeGroup): OvertimeGroup => ({
+  sections: a.sections + b.sections, lula: a.lula + b.lula, flavio: a.flavio + b.flavio,
+  blank: a.blank + b.blank, nullVotes: a.nullVotes + b.nullVotes, turnout: a.turnout + b.turnout,
+});
+
+/**
+ * Valida o `overtime.json` (seções que fecharam depois das 17h, lidas dos Boletins de Urna) contra os
+ * totais já conferidos: os BUs dos estados somam o nacional sem o exterior, UF a UF, e o recorte por
+ * município fecha com o da UF.
+ */
+export function validateOvertime(overtime: OvertimeFile, national: NationalFile, states: StatesFile, munis: MunicipalitiesFile): Check[] {
+  const out: Check[] = [];
+  const check = (cond: boolean, ok: string, err: string) => out.push(cond ? { level: "ok", text: ok } : { level: "error", text: err });
+  const tag = "Depois das 17h";
+
+  if (overtime.status === "unavailable") {
+    out.push({ level: "info", text: `${tag}: indisponível (${overtime.reason ?? "sem motivo registrado"})` });
+    return out;
+  }
+  const { total, thresholds, byState, byMunicipality } = overtime;
+  if (!total || !thresholds || !byState || !byMunicipality) {
+    out.push({ level: "error", text: `${tag}: arquivo marcado como disponível sem total, limiares, estados ou municípios` });
+    return out;
+  }
+
+  check(overtime.round === 2, `${tag}: 2º turno`, `${tag}: turno ${overtime.round} (esperado 2)`);
+
+  const groups = [total.after, total.upTo, ...Object.values(byState).flatMap((g) => [g.after, g.upTo])];
+  const counts = [
+    ...groups.flatMap((g) => GROUP_KEYS.map((k) => g[k])),
+    total.noTime,
+    ...thresholds.flatMap((l) => [l.minutes, l.sections]),
+    ...Object.values(byMunicipality).flat(),
+  ];
+  const badCounts = counts.filter((x) => !isCount(x)).length;
+  check(badCounts === 0, `${tag}: contagens inteiras e não negativas`, `${tag}: ${badCounts} contagem(ns) negativa(s) ou não inteira(s)`);
+
+  const badIdent = groups.filter((g) => g.lula + g.flavio + g.blank + g.nullVotes !== g.turnout).length;
+  check(badIdent === 0, `${tag}: Lula + Flávio + brancos + nulos = comparecimento em cada recorte`, `${tag}: votos ≠ comparecimento em ${badIdent} recorte(s)`);
+
+  const ufs = Object.keys(byState).sort().join(", ");
+  const expectedUfs = UFS.map((u) => u.uf).sort().join(", ");
+  check(ufs === expectedUfs, `${tag}: as 27 UFs, sem código desconhecido`, `${tag}: UFs [${ufs}] ≠ as 27 UFs`);
+
+  const zero = { sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0 };
+  const ufSum = Object.values(byState).reduce(
+    (a, g) => ({ after: addGroups(a.after, g.after), upTo: addGroups(a.upTo, g.upTo) }),
+    { after: zero, upTo: zero },
+  );
+  const sumBad = GROUP_KEYS.filter((k) => ufSum.after[k] !== total.after[k] || ufSum.upTo[k] !== total.upTo[k]);
+  check(sumBad.length === 0, `${tag}: soma das UFs = total`, `${tag}: soma das UFs ≠ total (${sumBad.join(", ")})`);
+
+  // Os BUs cobrem só as seções no Brasil: o recorte inteiro é o nacional menos o exterior.
+  const nat = national.national;
+  const ab = national.abroad;
+  const both = addGroups(total.after, total.upTo);
+  check(
+    both.sections + total.noTime === nat.sections - ab.sections,
+    `${tag}: ${n(both.sections + total.noTime)} seções = nacional − exterior`,
+    `${tag}: ${n(both.sections + total.noTime)} seções nos BUs ≠ nacional − exterior (${n(nat.sections - ab.sections)})`,
+  );
+  if (total.noTime === 0) {
+    const natBad = GROUP_KEYS.filter((k) => both[k] !== nat[k] - ab[k]);
+    check(natBad.length === 0, `${tag}: votos e comparecimento = nacional − exterior`, `${tag}: total ≠ nacional − exterior (${natBad.join(", ")})`);
+    const ufBad = states.states
+      .filter((s) => {
+        const g = byState[s.uf];
+        return !g || GROUP_KEYS.some((k) => g.after[k] + g.upTo[k] !== s[k]);
+      })
+      .map((s) => s.uf);
+    check(ufBad.length === 0, `${tag}: cada UF = total da UF em states.json`, `${tag}: UF(s) divergente(s) de states.json: ${ufBad.join(", ")}`);
+  } else {
+    out.push({ level: "info", text: `${tag}: ${n(total.noTime)} seção(ões) sem horário no BU; votos não comparados ao nacional` });
+  }
+
+  const ordered = thresholds.every((l, i) => i === 0 || (l.minutes > thresholds[i - 1]!.minutes && l.sections <= thresholds[i - 1]!.sections));
+  const atCutoff = thresholds.find((l) => l.minutes === CUTOFF_MIN);
+  check(
+    ordered && atCutoff?.sections === total.after.sections,
+    `${tag}: limiares em ordem; o de ${CUTOFF_MIN} min = ${n(total.after.sections)} seções depois do horário`,
+    `${tag}: limiares fora de ordem ou o de ${CUTOFF_MIN} min (${atCutoff ? n(atCutoff.sections) : "ausente"}) ≠ seções depois do horário (${n(total.after.sections)})`,
+  );
+
+  const rows = new Map(munis.rows.map((r) => [r[0], r]));
+  const perUf = new Map<string, [number, number, number, number]>();
+  let unknown = 0;
+  let over = 0;
+  for (const [ibge, m] of Object.entries(byMunicipality)) {
+    const r = rows.get(ibge);
+    if (!r) { unknown++; continue; }
+    if (m[0] > r[10] || m[1] > r[3] || m[2] > r[4] || m[3] > r[8]) over++;
+    const acc = perUf.get(r[2]) ?? [0, 0, 0, 0];
+    perUf.set(r[2], [acc[0] + m[0], acc[1] + m[1], acc[2] + m[2], acc[3] + m[3]]);
+  }
+  check(unknown === 0, `${tag}: todos os municípios existem em municipios.json`, `${tag}: ${unknown} código(s) IBGE desconhecido(s)`);
+  check(over === 0, `${tag}: nenhum município com mais seções ou votos que o total dele`, `${tag}: ${over} município(s) com seções ou votos acima do total`);
+  const muniBad = Object.entries(byState)
+    .filter(([uf, g]) => {
+      const m = perUf.get(uf) ?? [0, 0, 0, 0];
+      return m[0] !== g.after.sections || m[1] !== g.after.lula || m[2] !== g.after.flavio || m[3] !== g.after.turnout;
+    })
+    .map(([uf]) => uf);
+  check(muniBad.length === 0, `${tag}: soma dos municípios = seções depois do horário de cada UF`, `${tag}: soma dos municípios ≠ UF em ${muniBad.join(", ")}`);
+
   return out;
 }

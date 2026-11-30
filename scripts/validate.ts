@@ -1,16 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { validateAll } from "@/lib/validation";
-import type { MunicipalitiesFile, NationalFile, StatesFile } from "@/types";
+import type { MunicipalitiesFile, NationalFile, OvertimeFile, StatesFile } from "@/types";
 
 const read = async <T>(f: string): Promise<T> => JSON.parse(await readFile(`public/data/${f}`, "utf8")) as T;
 
 export async function runValidation(): Promise<boolean> {
-  const [national, states, munis] = await Promise.all([
+  const [national, states, munis, overtime] = await Promise.all([
     read<NationalFile>("national.json"),
     read<StatesFile>("states.json"),
     read<MunicipalitiesFile>("municipios.json"),
+    read<OvertimeFile>("overtime.json"),
   ]);
-  const checks = validateAll(national, states, munis);
+  const checks = validateAll(national, states, munis, overtime);
   for (const c of checks) {
     const tag = c.level === "ok" ? "  OK  " : c.level === "error" ? " ERRO " : " info ";
     console.log(`[${tag}] ${c.text}`);
