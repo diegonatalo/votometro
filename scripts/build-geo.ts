@@ -1,4 +1,3 @@
-import { writeFile } from "node:fs/promises";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { feature, quantize } from "topojson-client";
@@ -29,8 +28,12 @@ function rebuild(fc: FeatureCollection<Geometry, { id: string; uf?: string }>, n
   return quantize(t as never, quant) as unknown as Topology;
 }
 
-/** Gera as malhas e devolve os códigos IBGE dos municípios presentes. */
-export async function buildGeo(): Promise<Set<string>> {
+/**
+ * Gera as malhas em memória e devolve os códigos IBGE dos municípios presentes e os arquivos a gravar
+ * (caminho → conteúdo). Quem chama só grava depois de validar os dados.
+ */
+export async function buildGeo(): Promise<{ ids: Set<string>; files: Map<string, string> }> {
+  const files = new Map<string, string>();
   const byCode = new Map(UFS.map((u) => [u.code, u.uf]));
 
   console.log("Malha IBGE: estados…");
@@ -40,7 +43,7 @@ export async function buildGeo(): Promise<Set<string>> {
     features: states.features.map((f) => ({ ...f, id: byCode.get(f.properties.codarea) ?? f.properties.codarea, properties: { id: byCode.get(f.properties.codarea) ?? f.properties.codarea } })),
   };
   const stTopo = rebuild(stateFc, "estados", 1e5, 0.35);
-  await writeFile("public/data/geo/estados.topo.json", JSON.stringify(stTopo));
+  files.set("public/data/geo/estados.topo.json", JSON.stringify(stTopo));
 
   console.log("Malha IBGE: municípios…");
   const munis = toFeatures(await fetchTopo("paises/BR?formato=application/json&qualidade=intermediaria&intrarregiao=municipio"));
@@ -62,8 +65,8 @@ export async function buildGeo(): Promise<Set<string>> {
     const t = topology({ municipalities: fc }, 1e5) as Topology;
     const out = JSON.stringify(t);
     total += out.length;
-    await writeFile(`public/data/geo/municipios-${u.uf}.topo.json`, out);
+    files.set(`public/data/geo/municipios-${u.uf}.topo.json`, out);
   }
   console.log(`Geometrias por UF: ${(total / 1e6).toFixed(2)} MB no total`);
-  return new Set(muniFc.features.map((f) => f.properties.id));
+  return { ids: new Set(muniFc.features.map((f) => f.properties.id)), files };
 }
