@@ -1,5 +1,5 @@
 {
-  "name": "apuracao-2026",
+  "name": "votometro",
   "version": "1.0.0",
   "private": true,
   "packageManager": "pnpm@11.24.0",
@@ -30,10 +30,7 @@
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "topojson-client": "^3.1.0",
-    "topojson-server": "^3.0.1",
-    "topojson-simplify": "^3.0.3",
-    "unzipper": "^0.12.5"
+    "topojson-client": "^3.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
@@ -61,8 +58,11 @@
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
     "tsx": "^4.23.15",
     "typescript": "^6",
+    "unzipper": "^0.12.5",
     "vitest": "^5.1.0"
   }
 }
