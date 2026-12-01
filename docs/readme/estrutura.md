@@ -5,7 +5,7 @@
 ├── lib/            formatação, estatísticas, cores, geometria, validação, site
 ├── types/          tipos do domínio e declarações de CSS
 └── e2e/            testes Playwright e geração dos prints
-scripts/            build-data · build-geo · build-overtime · validate · lib/tse
+scripts/            build-data · build-geo · build-overtime · validate · lib/tse · lib/bu
 public/
 ├── data/           JSON gerados (nacional, estados, municípios, 17h) e geo/ com os TopoJSON
 ├── img/            fotos dos candidatos

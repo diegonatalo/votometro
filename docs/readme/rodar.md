@@ -2,7 +2,7 @@ Requer [Node.js](https://nodejs.org) e [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-pnpm build-data   # baixa TSE + IBGE, gera public/data e valida os totais (leva alguns minutos)
+pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (leva alguns minutos)
 pnpm dev          # http://localhost:3000
 ```
 
