@@ -121,7 +121,7 @@ Requer [Node.js](https://nodejs.org) e [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-pnpm build-data   # baixa TSE + IBGE, gera public/data e valida os totais (leva alguns minutos)
+pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (leva alguns minutos)
 pnpm dev          # http://localhost:3000
 ```
 
@@ -161,7 +161,7 @@ NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br pnpm build
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e componentes com comportamento (busca, tabela, abas e tela de erro).
+Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado) e componentes com comportamento (busca, tabela, abas, contador e tela de erro).
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
@@ -189,7 +189,7 @@ Eles abrem cada página sem erros no console, seguem o botão da landing até o 
 ├── lib/            formatação, estatísticas, cores, geometria, validação, site
 ├── types/          tipos do domínio e declarações de CSS
 └── e2e/            testes Playwright e geração dos prints
-scripts/            build-data · build-geo · build-overtime · validate · lib/tse
+scripts/            build-data · build-geo · build-overtime · validate · lib/tse · lib/bu
 public/
 ├── data/           JSON gerados (nacional, estados, municípios, 17h) e geo/ com os TopoJSON
 ├── img/            fotos dos candidatos
@@ -244,7 +244,7 @@ Limitações conhecidas:
 2. Ao clicar num estado, o arquivo `municipios-XX.json` e a malha `municipios-XX.topo.json` dele são baixados sob demanda.
 3. Os municípios são desenhados em Canvas, com índice em grade e `isPointInPath` para saber qual está sob o mouse.
 4. Durante zoom e arraste, o Canvas reaproveita uma imagem pronta do desenho e só redesenha ao parar.
-5. A lista de busca usa um arquivo único leve (`municipios.json`), carregado quando você foca o campo.
+5. A busca usa um índice leve (`municipios-index.json`, só código IBGE, nome e UF), carregado quando você foca o campo.
 
 </details>
 
@@ -257,7 +257,7 @@ O site é publicado na Vercel. Todas as páginas são geradas no build, a partir
 
 ### 🧭 Próximos passos
 
-- [ ] Publicar o painel “Após as 17h” com números assim que o TSE liberar os Boletins de Urna do 2º turno.
+- [x] Publicar o painel “Após as 17h” com os números dos Boletins de Urna do 2º turno.
 - [ ] Testes do índice espacial do mapa (hoje os testes cobrem as estatísticas, a validação e o parser do TSE).
 - [ ] Medir o desempenho do mapa em celulares reais (os testes foram feitos em navegador headless).
 - [ ] Conferir o preview de compartilhamento no site publicado (WhatsApp, X, LinkedIn).

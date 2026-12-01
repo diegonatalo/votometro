@@ -2,12 +2,12 @@
 
 import { useId, useMemo, useState } from "react";
 import { normalize } from "@/lib/format";
-import type { Municipality } from "@/types";
+import type { MunicipalityName } from "@/types";
 
 type Props = {
-  municipalities: Municipality[] | null;
+  municipalities: MunicipalityName[] | null;
   onWake: () => void;
-  onPick: (m: Municipality) => void;
+  onPick: (m: MunicipalityName) => void;
 };
 
 export const MunicipalitySearch = ({ municipalities, onWake, onPick }: Props) => {
@@ -20,9 +20,9 @@ export const MunicipalitySearch = ({ municipalities, onWake, onPick }: Props) =>
   const results = useMemo(() => {
     const n = normalize(q);
     if (n.length < 2) return [];
-    const exact: Municipality[] = [];
-    const starts: Municipality[] = [];
-    const contains: Municipality[] = [];
+    const exact: MunicipalityName[] = [];
+    const starts: MunicipalityName[] = [];
+    const contains: MunicipalityName[] = [];
     for (const r of index) {
       if (r.n === n) exact.push(r.m);
       else if (r.n.startsWith(n)) starts.push(r.m);
@@ -31,7 +31,7 @@ export const MunicipalitySearch = ({ municipalities, onWake, onPick }: Props) =>
     return [...exact, ...starts, ...contains].slice(0, 8);
   }, [q, index]);
 
-  const pick = (m: Municipality) => {
+  const pick = (m: MunicipalityName) => {
     onPick(m);
     setQ(`${m.name} — ${m.uf}`);
     setOpen(false);

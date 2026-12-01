@@ -10,7 +10,8 @@ import { colorForPctLula, NEUTRAL_FILL } from "@/lib/colors";
 import { fmtInt, fmtPct } from "@/lib/format";
 import { BASE, buildMuniShapes, buildStateShapes, GridIndex, makeProjection, featuresOf, type MuniShape } from "@/lib/map-geo";
 import { validPct } from "@/lib/stats";
-import { tallyFromTuple, type State, type Municipality, type MunicipalitiesFile, type SourceMeta, type Tally } from "@/types";
+import { fromIndexRow } from "@/lib/municipality-index";
+import { tallyFromTuple, type State, type Municipality, type MunicipalitiesFile, type MunicipalityIndexFile, type MunicipalityName, type SourceMeta, type Tally } from "@/types";
 import type { Candidate } from "@/types";
 import { SourceNote } from "@/components/source-note";
 import { Legend, useThemeName } from "./legend";
@@ -49,7 +50,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
   const [hover, setHover] = useState<Hover | null>(null);
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [byUf, setByUf] = useState<Record<string, MuniBundle>>({});
-  const [searchList, setSearchList] = useState<Municipality[] | null>(null);
+  const [searchList, setSearchList] = useState<MunicipalityName[] | null>(null);
   const [size, setSize] = useState({ w: 800, h: 800 });
   const [announce, setAnnounce] = useState("");
 
@@ -125,14 +126,14 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     [projection],
   );
 
-  /** Nomes de todos os municípios para a busca (arquivo leve, sem geometria). */
+  /** Nomes de todos os municípios para a busca (índice leve: código IBGE, nome e UF, sem números nem geometria). */
   const loadSearchList = useCallback(async () => {
     if (searchList) return;
     try {
-      const res = await fetch("/data/municipios.json");
+      const res = await fetch("/data/municipios-index.json");
       if (!res.ok) return;
-      const f = (await res.json()) as MunicipalitiesFile;
-      setSearchList(f.rows.map(tallyFromTuple));
+      const f = (await res.json()) as MunicipalityIndexFile;
+      setSearchList(f.rows.map(fromIndexRow));
     } catch {
       /* a busca segue vazia */
     }
@@ -343,7 +344,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
   );
 
   const selectMuni = useCallback(
-    (m: Municipality) => {
+    (m: MunicipalityName) => {
       setSel({ uf: m.uf, ibge: m.ibge });
       setHover(null);
       const us = stateShapes.find((x) => x.uf === m.uf);

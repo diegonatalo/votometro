@@ -4,7 +4,7 @@
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e componentes com comportamento (busca, tabela, abas e tela de erro).
+Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado) e componentes com comportamento (busca, tabela, abas, contador e tela de erro).
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 

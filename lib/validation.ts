@@ -1,7 +1,8 @@
 import { EXPECTED, UFS } from "./meta";
+import { indexMatches } from "./municipality-index";
 import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
-import type { MunicipalitiesFile, NationalFile, OvertimeFile, OvertimeGroup, StatesFile, Tally } from "@/types";
+import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, OvertimeGroup, StatesFile, Tally } from "@/types";
 
 export type Check = {
   level: "ok" | "error" | "info";
@@ -163,4 +164,11 @@ export function validateOvertime(overtime: OvertimeFile, national: NationalFile,
   check(muniBad.length === 0, `${tag}: soma dos municípios = seções depois do horário de cada UF`, `${tag}: soma dos municípios ≠ UF em ${muniBad.join(", ")}`);
 
   return out;
+}
+
+/** O índice da busca (`municipios-index.json`) tem os mesmos municípios, nomes e UFs de `municipios.json`. */
+export function validateMunicipalityIndex(index: MunicipalityIndexFile, munis: MunicipalitiesFile): Check {
+  return indexMatches(index, munis)
+    ? { level: "ok", text: `Índice da busca = municipios.json (${n(index.rows.length)} municípios)` }
+    : { level: "error", text: "municipios-index.json diverge de municipios.json (rode pnpm build-data)" };
 }

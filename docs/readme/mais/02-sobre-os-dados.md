@@ -21,6 +21,6 @@ Limitações conhecidas:
 2. Ao clicar num estado, o arquivo `municipios-XX.json` e a malha `municipios-XX.topo.json` dele são baixados sob demanda.
 3. Os municípios são desenhados em Canvas, com índice em grade e `isPointInPath` para saber qual está sob o mouse.
 4. Durante zoom e arraste, o Canvas reaproveita uma imagem pronta do desenho e só redesenha ao parar.
-5. A lista de busca usa um arquivo único leve (`municipios.json`), carregado quando você foca o campo.
+5. A busca usa um índice leve (`municipios-index.json`, só código IBGE, nome e UF), carregado quando você foca o campo.
 
 </details>

@@ -1,10 +1,12 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, rename, stat, writeFile } from "node:fs/promises";
 import { UFS } from "@/lib/meta";
+import { toMunicipalityIndex } from "@/lib/municipality-index";
+import { validateAll, validateMunicipalityIndex } from "@/lib/validation";
 import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
 import { ELE_T1, ELE_T2, getJson, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
 import { buildGeo } from "./build-geo";
 import { buildOvertime } from "./build-overtime";
-import { runValidation } from "./validate";
+import { reportChecks } from "./validate";
 
 type MunConfig = {
   abr: { cd: string; mu?: { cd: string; cdi: string; nm: string }[] }[];
@@ -55,8 +57,16 @@ function brasiliaNow(): string {
   return new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-async function main() {
+/** Grava cada arquivo num temporário ao lado e troca pelo definitivo, para não deixar arquivo pela metade. */
+async function writeAll(files: Map<string, string>): Promise<void> {
   await mkdir(`${OUT}/geo`, { recursive: true });
+  for (const [file, content] of files) {
+    await writeFile(`${file}.tmp`, content);
+    await rename(`${file}.tmp`, file);
+  }
+}
+
+async function main() {
   const generatedAt = brasiliaNow();
   const url2 = `https://resultados.tse.jus.br/oficial/ele2026/${ELE_T2}/dados/br/br-c0001-e00${ELE_T2}-u.json`;
   const url1 = `https://resultados.tse.jus.br/oficial/ele2026/${ELE_T1}/dados/br/br-c0001-e00${ELE_T1}-u.json`;
@@ -64,7 +74,7 @@ async function main() {
   console.log("2º turno: nacional, UFs e exterior…");
   const nationalUnit = parseUnit(await getJson(unitPath(ELE_T2, "br")));
   const ufCodes = [...UFS.map((u) => u.uf), "ZZ"];
-  const ufUnits = await pool(ufCodes, 8, (uf) => getJson(unitPath(ELE_T2, uf)).then((j) => parseUnit(j as never)));
+  const ufUnits = await pool(ufCodes, 8, (uf) => getJson(unitPath(ELE_T2, uf)).then(parseUnit));
   const abroad = ufUnits[ufUnits.length - 1]!;
 
   const stateRows: State[] = UFS.map((u, i) => ({ uf: u.uf, name: u.name, region: u.region, ibgeCode: u.code, ...ufUnits[i]!.tally }));
@@ -78,7 +88,7 @@ async function main() {
   }
   let done = 0;
   const rows = await pool(jobs, 10, async (j): Promise<MunicipalityTuple> => {
-    const p = parseUnit((await getJson(unitPath(ELE_T2, j.uf, j.cd))) as never);
+    const p = parseUnit(await getJson(unitPath(ELE_T2, j.uf, j.cd)));
     if (++done % 500 === 0) console.log(`  ${done}/${jobs.length}`);
     const t = p.tally;
     return [j.ibge, titleCase(j.name), j.uf, t.lula, t.flavio, t.blank, t.nullVotes, t.eligible, t.turnout, t.abstentions, t.sections, t.countedSections, t.notInstalled];
@@ -86,9 +96,9 @@ async function main() {
   rows.sort((a, b) => a[2].localeCompare(b[2]) || a[1].localeCompare(b[1], "pt-BR"));
 
   console.log("1º turno…");
-  const t1NationalUnit = parseUnit((await getJson(unitPath(ELE_T1, "br"))) as never);
+  const t1NationalUnit = parseUnit(await getJson(unitPath(ELE_T1, "br")));
   const t1National = toRound1(t1NationalUnit);
-  const t1Units = await pool(ufCodes, 8, (uf) => getJson(unitPath(ELE_T1, uf)).then((j) => parseUnit(j as never)));
+  const t1Units = await pool(ufCodes, 8, (uf) => getJson(unitPath(ELE_T1, uf)).then(parseUnit));
   const t1States: Record<string, Round1Row> = {};
   UFS.forEach((u, i) => (t1States[u.uf] = toRound1(t1Units[i]!)));
   const t1Abroad = toRound1(t1Units[t1Units.length - 1]!);
@@ -96,7 +106,7 @@ async function main() {
   const meta2 = sourceMeta("TSE — Resultados (2º turno)", url2, nationalUnit, generatedAt);
   const meta1 = sourceMeta("TSE — Resultados (1º turno)", url1, t1NationalUnit, generatedAt);
 
-  const geoIds = await buildGeo();
+  const { ids: geoIds, files: geoFiles } = await buildGeo();
   const noGeo = rows.filter((r) => !geoIds.has(r[0])).map((r) => `${r[1]} (${r[2]})`);
   const notes = buildNotes(nationalUnit.tally, abroad.tally, nationalUnit.counting, rows.length, geoIds.size, noGeo);
   const national: NationalFile = {
@@ -107,17 +117,26 @@ async function main() {
   const states: StatesFile = { meta: meta2, states: stateRows };
   const munis: MunicipalitiesFile = { meta: meta2, rows };
 
-  await writeFile(`${OUT}/national.json`, JSON.stringify(national));
-  await writeFile(`${OUT}/states.json`, JSON.stringify(states));
-  await writeFile(`${OUT}/municipios.json`, JSON.stringify(munis));
-  for (const u of UFS) await writeFile(`${OUT}/municipios-${u.uf}.json`, JSON.stringify({ meta: meta2, rows: rows.filter((r) => r[2] === u.uf) } satisfies MunicipalitiesFile));
-  console.log(`Escritos: national.json, states.json, municipios.json (${rows.length} municípios)`);
+  const index = toMunicipalityIndex(munis);
+  const overtime = await buildOvertime(generatedAt);
 
-  await buildOvertime(generatedAt);
-
+  // Valida tudo em memória: se algo não fechar, public/data fica como estava.
   console.log("\nValidação dos totais:");
-  const ok = await runValidation();
-  if (!ok) process.exit(1);
+  const ok = reportChecks([...validateAll(national, states, munis, overtime), validateMunicipalityIndex(index, munis)]);
+  if (!ok) {
+    console.error("Nada foi gravado em public/data.");
+    process.exit(1);
+  }
+
+  const files = new Map<string, string>(geoFiles);
+  files.set(`${OUT}/national.json`, JSON.stringify(national));
+  files.set(`${OUT}/states.json`, JSON.stringify(states));
+  files.set(`${OUT}/municipios.json`, JSON.stringify(munis));
+  files.set(`${OUT}/municipios-index.json`, JSON.stringify(index));
+  for (const u of UFS) files.set(`${OUT}/municipios-${u.uf}.json`, JSON.stringify({ meta: meta2, rows: rows.filter((r) => r[2] === u.uf) } satisfies MunicipalitiesFile));
+  files.set(`${OUT}/overtime.json`, JSON.stringify(overtime));
+  await writeAll(files);
+  console.log(`Escritos: ${files.size} arquivos em ${OUT} (${rows.length} municípios)`);
 }
 
 function titleCase(s: string): string {

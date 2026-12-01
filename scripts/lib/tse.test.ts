@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseUnit, pool, sourceMeta, toRound1, unitPath } from "@/scripts/lib/tse";
+import { isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
 
 const raw = {
   dg: "07/11/2026",
@@ -51,6 +51,54 @@ describe("parseUnit", () => {
   });
 });
 
+describe("parseUnit: formato do arquivo", () => {
+  it("recusa campo numérico renomeado, em vez de virar 0", () => {
+    expect(() => parseUnit({ ...raw, v: { tvn: raw.v.tvn, brancos: "30" } })).toThrow(/v\.vb/);
+  });
+
+  it("recusa contagem que não é número inteiro não negativo", () => {
+    expect(() => parseUnit({ ...raw, e: { ...raw.e, c: "1.100" } })).toThrow(/e\.c/);
+    expect(() => parseUnit({ ...raw, e: { ...raw.e, te: "-5" } })).toThrow(/e\.te/);
+    expect(() => parseUnit({ ...raw, s: { ...raw.s, ts: "" } })).toThrow(/s\.ts/);
+  });
+
+  it("recusa votos de candidato fora do formato", () => {
+    const carg = [{ agr: [{ par: [{ cand: [{ n: "13", vap: "abc" }] }] }] }];
+    expect(() => parseUnit({ ...raw, carg })).toThrow(/cand 13\.vap/);
+  });
+
+  it("recusa arquivo sem os blocos esperados", () => {
+    expect(() => parseUnit(null)).toThrow(/não é um objeto/);
+    expect(() => parseUnit({ ...raw, e: undefined })).toThrow(/"e" ausente/);
+    expect(() => parseUnit({ ...raw, carg: "x" })).toThrow(/"carg" ausente/);
+    expect(() => parseUnit({ ...raw, dg: undefined })).toThrow(/"dg" ausente/);
+  });
+});
+
+describe("toCount", () => {
+  it("converte strings de dígitos e números inteiros", () => {
+    expect(toCount("0", "x")).toBe(0);
+    expect(toCount("123456789", "x")).toBe(123456789);
+    expect(toCount(42, "x")).toBe(42);
+  });
+
+  it("recusa ausente, vazio, NaN e fracionário, citando o campo", () => {
+    for (const v of [undefined, null, "", "abc", "1e3", "2.5", 2.5, Number.NaN]) {
+      expect(() => toCount(v, "campo.x")).toThrow(/campo\.x/);
+    }
+  });
+});
+
+describe("isRetryableStatus", () => {
+  it("tenta de novo em 429 e 5xx", () => {
+    for (const s of [429, 500, 502, 503, 504]) expect(isRetryableStatus(s)).toBe(true);
+  });
+
+  it("não tenta de novo nos demais 4xx", () => {
+    for (const s of [400, 401, 403, 404, 410]) expect(isRetryableStatus(s)).toBe(false);
+  });
+});
+
 describe("toRound1", () => {
   it("soma os demais candidatos em `others`", () => {
     const row = toRound1(parseUnit(raw));
@@ -93,8 +141,8 @@ describe("pool", () => {
 
 describe("sourceMeta", () => {
   it("usa a geração do arquivo nacional como referência, não a de um estado", () => {
-    const national = parseUnit(raw as never);
-    const acre = parseUnit({ ...raw, dg: "05/10/2026", hg: "12:51:40" } as never);
+    const national = parseUnit(raw);
+    const acre = parseUnit({ ...raw, dg: "05/10/2026", hg: "12:51:40" });
     const meta = sourceMeta("TSE — Resultados (1º turno)", "https://x/br.json", national, "agora");
     expect(meta).toEqual({ source: "TSE — Resultados (1º turno)", url: "https://x/br.json", reference: "07/11/2026 20:00:00", generatedAt: "agora" });
     expect(meta.reference).not.toBe(acre.generation);

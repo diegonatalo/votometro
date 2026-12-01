@@ -101,6 +101,14 @@ export type MunicipalitiesFile = {
   rows: MunicipalityTuple[];
 };
 
+/** Município na busca: o suficiente para achar e selecionar; os números vêm de `municipios-UF.json`. */
+export type MunicipalityName = { ibge: string; name: string; uf: string };
+
+/** `municipios-index.json`: índice leve da busca, derivado de `municipios.json`. */
+export type MunicipalityIndexFile = {
+  rows: [ibge: string, name: string, uf: string][];
+};
+
 export type OvertimeGroup = {
   sections: number;
   lula: number;

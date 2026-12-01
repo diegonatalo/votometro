@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { loadNational, loadOvertime, loadStates } from "@/lib/data";
 import { EXPECTED, UFS } from "@/lib/meta";
-import { validateAll, validateOvertime } from "@/lib/validation";
-import type { MunicipalitiesFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, State, StatesFile, Tally } from "@/types";
+import { validateAll, validateMunicipalityIndex, validateOvertime } from "@/lib/validation";
+import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, State, StatesFile, Tally } from "@/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -230,5 +230,12 @@ describe("dados publicados", () => {
       loadOvertime(),
     ).filter((c) => c.level === "error");
     expect(errors).toEqual([]);
+  });
+
+  it("o índice da busca (municipios-index.json) bate com municipios.json", () => {
+    const readJson = <T>(file: string) =>
+      JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", file), "utf8")) as T;
+    const check = validateMunicipalityIndex(readJson<MunicipalityIndexFile>("municipios-index.json"), readJson<MunicipalitiesFile>("municipios.json"));
+    expect(check.level).toBe("ok");
   });
 });
