@@ -24,6 +24,12 @@ const BINS: Record<ThemeName, Record<Leader, readonly [string, string, string, s
 /** Cor de área sem votos válidos. */
 export const NEUTRAL_FILL: Record<ThemeName, string> = { light: "#dcd9d1", dark: "#2a2e37" };
 
+/** Cor de empate (mesmo número de votos): cinza neutro, diferente de "sem votos" e das faixas dos candidatos. */
+export const TIE_FILL: Record<ThemeName, string> = { light: "#a29d92", dark: "#5c6270" };
+
+/** Votos iguais dão exatamente 50% (x / 2x é exato em ponto flutuante). */
+const isTie = (pctLula: number): boolean => pctLula === 50;
+
 /** Índice da faixa (0–3) para o percentual do mais votado (50–100). */
 export function binIndex(leaderPct: number): 0 | 1 | 2 | 3 {
   if (leaderPct >= BIN_EDGES[3]) return 3;
@@ -32,8 +38,9 @@ export function binIndex(leaderPct: number): 0 | 1 | 2 | 3 {
   return 0;
 }
 
-/** Cor para o percentual de Lula (0–100) entre os votos válidos. Empate fica com a faixa mais fraca de Lula. */
+/** Cor para o percentual de Lula (0–100) entre os votos válidos. Empate (50%) recebe a cor neutra `TIE_FILL`. */
 export function colorForPctLula(pctLula: number, theme: ThemeName): string {
+  if (isTie(pctLula)) return TIE_FILL[theme];
   const leader: Leader = pctLula >= 50 ? "lula" : "flavio";
   return BINS[theme][leader][binIndex(Math.max(pctLula, 100 - pctLula))];
 }
@@ -47,6 +54,7 @@ export function legendBins(theme: ThemeName): { leader: Leader; label: string; c
 
 /** Mesma faixa de `colorForPctLula`, como variável CSS (`var(--l3)`), para desenhos que seguem o tema sem JavaScript. */
 export function cssVarForPctLula(pctLula: number): string {
+  if (isTie(pctLula)) return "var(--tie)";
   const leader = pctLula >= 50 ? "l" : "f";
   return `var(--${leader}${binIndex(Math.max(pctLula, 100 - pctLula)) + 1})`;
 }

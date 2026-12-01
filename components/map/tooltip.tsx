@@ -1,4 +1,4 @@
-import { fmtInt, fmtPct, fmtPp } from "@/lib/format";
+import { fmtInt, fmtPct } from "@/lib/format";
 import { marginPp, voteMargin, turnoutPct, validPct } from "@/lib/stats";
 import type { Tally } from "@/types";
 
@@ -50,7 +50,7 @@ export const Tooltip = ({ info, width, height }: Props) => {
         ))}
       </ul>
       <p className="font-data mt-2.5 border-t border-current/20 pt-2 text-[0.7rem] leading-relaxed opacity-75">
-        Margem: {fmtInt(Math.abs(m))} votos ({fmtPp(Math.abs(marginPp(t)))})
+        Margem: {fmtInt(Math.abs(m))} votos ({fmtPct(Math.abs(marginPp(t)))})
         <br />
         Participação: {fmtPct(turnoutPct(t))}
       </p>

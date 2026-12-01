@@ -1,7 +1,7 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { UFS } from "@/lib/meta";
-import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, SourceMeta, StatesFile, Round1Row } from "@/types";
-import { ELE_T1, ELE_T2, getJson, parseUnit, pool, toRound1, unitPath } from "./lib/tse";
+import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
+import { ELE_T1, ELE_T2, getJson, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
 import { buildGeo } from "./build-geo";
 import { buildOvertime } from "./build-overtime";
 import { runValidation } from "./validate";
@@ -86,14 +86,15 @@ async function main() {
   rows.sort((a, b) => a[2].localeCompare(b[2]) || a[1].localeCompare(b[1], "pt-BR"));
 
   console.log("1º turno…");
-  const t1National = toRound1(parseUnit((await getJson(unitPath(ELE_T1, "br"))) as never));
+  const t1NationalUnit = parseUnit((await getJson(unitPath(ELE_T1, "br"))) as never);
+  const t1National = toRound1(t1NationalUnit);
   const t1Units = await pool(ufCodes, 8, (uf) => getJson(unitPath(ELE_T1, uf)).then((j) => parseUnit(j as never)));
   const t1States: Record<string, Round1Row> = {};
   UFS.forEach((u, i) => (t1States[u.uf] = toRound1(t1Units[i]!)));
   const t1Abroad = toRound1(t1Units[t1Units.length - 1]!);
 
-  const meta2: SourceMeta = { source: "TSE — Resultados (2º turno)", url: url2, reference: nationalUnit.generation, generatedAt };
-  const meta1: SourceMeta = { source: "TSE — Resultados (1º turno)", url: url1, reference: toTurno1Ref(t1Units[0]!.generation), generatedAt };
+  const meta2 = sourceMeta("TSE — Resultados (2º turno)", url2, nationalUnit, generatedAt);
+  const meta1 = sourceMeta("TSE — Resultados (1º turno)", url1, t1NationalUnit, generatedAt);
 
   const geoIds = await buildGeo();
   const noGeo = rows.filter((r) => !geoIds.has(r[0])).map((r) => `${r[1]} (${r[2]})`);
@@ -118,8 +119,6 @@ async function main() {
   const ok = await runValidation();
   if (!ok) process.exit(1);
 }
-
-const toTurno1Ref = (s: string) => s;
 
 function titleCase(s: string): string {
   const small = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);

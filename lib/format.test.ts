@@ -11,7 +11,13 @@ describe("fmtInt", () => {
 describe("fmtPct e fmtPp", () => {
   it("usam vírgula e duas casas por padrão", () => {
     expect(fmtPct(51.7)).toBe("51,70%");
-    expect(fmtPp(2.345)).toMatch(/^2,3[45]%$/);
+  });
+
+  it("fmtPp mostra diferença de percentuais em pontos percentuais, não em %", () => {
+    expect(fmtPp(1.7)).toBe("1,70 p.p.");
+    expect(fmtPp(2.345)).toMatch(/^2,3[45] p\.p\.$/);
+    expect(fmtPp(0.4, 1)).toBe("0,4 p.p.");
+    expect(fmtPp(1.7)).not.toContain("%");
   });
 
   it("aceitam outro número de casas", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseUnit, pool, toRound1, unitPath } from "@/scripts/lib/tse";
+import { parseUnit, pool, sourceMeta, toRound1, unitPath } from "@/scripts/lib/tse";
 
 const raw = {
   dg: "07/11/2026",
@@ -88,5 +88,15 @@ describe("pool", () => {
 
   it("aceita lista vazia", async () => {
     expect(await pool([], 4, async () => 1)).toEqual([]);
+  });
+});
+
+describe("sourceMeta", () => {
+  it("usa a geração do arquivo nacional como referência, não a de um estado", () => {
+    const national = parseUnit(raw as never);
+    const acre = parseUnit({ ...raw, dg: "05/10/2026", hg: "12:51:40" } as never);
+    const meta = sourceMeta("TSE — Resultados (1º turno)", "https://x/br.json", national, "agora");
+    expect(meta).toEqual({ source: "TSE — Resultados (1º turno)", url: "https://x/br.json", reference: "07/11/2026 20:00:00", generatedAt: "agora" });
+    expect(meta.reference).not.toBe(acre.generation);
   });
 });

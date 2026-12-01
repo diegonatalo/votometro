@@ -5,8 +5,9 @@ export function fmtPct(n: number, digits = 2): string {
   return `${n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }
 
+/** Diferença entre dois percentuais, em pontos percentuais: `1,70 p.p.`. */
 export function fmtPp(n: number, digits = 2): string {
-  return `${n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+  return `${n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })} p.p.`;
 }
 
 export function fmtCompact(n: number): string {
