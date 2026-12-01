@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Tally, Round1Row } from "@/types";
+import type { Tally, Round1Row, SourceMeta } from "@/types";
 
 export const TSE_BASE = "https://resultados.tse.jus.br/oficial/ele2026";
 export const ELE_T1 = "6257";
@@ -119,6 +119,11 @@ export function toRound1(p: ParsedUnit): Round1Row {
     lula: p.tally.lula, flavio: p.tally.flavio, others,
     blank: p.tally.blank, nullVotes: p.tally.nullVotes, eligible: p.tally.eligible, turnout: p.tally.turnout,
   };
+}
+
+/** Metadados da fonte: a "referência" é a data/hora de geração do arquivo da unidade dada (use o arquivo nacional). */
+export function sourceMeta(source: string, url: string, unit: ParsedUnit, generatedAt: string): SourceMeta {
+  return { source, url, reference: unit.generation, generatedAt };
 }
 
 export function unitPath(ele: string, uf: string, tseMun?: string): string {

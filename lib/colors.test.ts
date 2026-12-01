@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { binIndex, colorForPctLula, cssVarForPctLula, legendBins, NEUTRAL_FILL, type ThemeName } from "@/lib/colors";
+import { binIndex, colorForPctLula, cssVarForPctLula, legendBins, NEUTRAL_FILL, TIE_FILL, type ThemeName } from "@/lib/colors";
 
 const themes: ThemeName[] = ["light", "dark"];
 
@@ -39,6 +39,27 @@ describe("colorForPctLula", () => {
 
   it.each(themes)("nenhuma faixa usa a cor neutra (tema %s)", (theme) => {
     expect(legendBins(theme).map((b) => b.color)).not.toContain(NEUTRAL_FILL[theme]);
+  });
+});
+
+describe("empate", () => {
+  it.each(themes)("votos iguais recebem a cor de empate, não a de um candidato (tema %s)", (theme) => {
+    const pct = (1530 / (1530 + 1530)) * 100;
+    expect(colorForPctLula(pct, theme)).toBe(TIE_FILL[theme]);
+    expect(legendBins(theme).map((b) => b.color)).not.toContain(TIE_FILL[theme]);
+    expect(TIE_FILL[theme]).not.toBe(NEUTRAL_FILL[theme]);
+  });
+
+  it.each(themes)("qualquer vantagem mínima sai do empate para a faixa mais fraca (tema %s)", (theme) => {
+    const bins = legendBins(theme);
+    expect(colorForPctLula(50.01, theme)).toBe(bins[3].color);
+    expect(colorForPctLula(49.99, theme)).toBe(bins[4].color);
+  });
+
+  it("tem variável CSS própria", () => {
+    expect(cssVarForPctLula(50)).toBe("var(--tie)");
+    expect(cssVarForPctLula(50.01)).toBe("var(--l1)");
+    expect(cssVarForPctLula(49.99)).toBe("var(--f1)");
   });
 });
 

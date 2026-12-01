@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { fmtInt, fmtPct, fmtPp, normalize } from "@/lib/format";
+import { fmtInt, fmtPct, normalize } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
 import type { Municipality, Tally } from "@/types";
 import type { Candidate } from "@/types";
@@ -93,7 +93,7 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
         <p className="text-sm text-ink-2">
           {winner(t) === "tie"
             ? "Votos iguais."
-            : `Diferença: ${fmtInt(Math.abs(m))} votos (${fmtPp(Math.abs(marginPp(t)))}) a favor de ${m > 0 ? "Lula" : "Flávio Bolsonaro"}.`}
+            : `Diferença: ${fmtInt(Math.abs(m))} votos (${fmtPct(Math.abs(marginPp(t)))}) a favor de ${m > 0 ? "Lula" : "Flávio Bolsonaro"}.`}
         </p>
       </div>
 

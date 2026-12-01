@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fmtInt, fmtPct, fmtPp } from "@/lib/format";
+import { fmtInt, fmtPct } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct } from "@/lib/stats";
 import type { Candidate, NationalFile } from "@/types";
 import { displayName, NumberBoxes, PartyBadge, Photo } from "@/components/candidate";
@@ -102,7 +102,7 @@ export const Hero = ({ data }: { data: NationalFile }) => {
           <span>Traço central = 50%</span>
         </p>
         <dl className="mt-7 grid gap-6 border-t border-line pt-6 sm:grid-cols-3">
-          <Stat label="Diferença em votos" value={<CountUp value={Math.abs(m)} />} hint={`${fmtPp(Math.abs(marginPp(t)))} dos votos válidos`} />
+          <Stat label="Diferença em votos" value={<CountUp value={Math.abs(m)} />} hint={`${fmtPct(Math.abs(marginPp(t)))} dos votos válidos`} />
           <Stat label="Comparecimento" value={fmtPct(turnoutPct(t))} hint={`${fmtInt(t.turnout)} de ${fmtInt(t.eligible)} aptos · abstenção ${fmtPct(abstentionPct(t))}`} />
           <Stat label="Brancos e nulos" value={fmtInt(t.blank + t.nullVotes)} hint={`Brancos ${fmtInt(t.blank)} · Nulos ${fmtInt(t.nullVotes)}`} />
         </dl>
