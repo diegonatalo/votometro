@@ -5,16 +5,22 @@
  * (hora local da urna) e os votos da seção. O arquivo NÃO traz a hora de cada voto: o que se mede é o
  * resultado das seções cujo encerramento ocorreu depois do horário regular, nunca os votos dados depois das 17h.
  *
- * Uso: tsx scripts/build-overtime.ts [--turno 2] [--uf AC] [--out caminho.json]
+ * Uso: tsx scripts/build-overtime.ts [--turno 2] [--uf AC] [--out caminho.json] [--allow-unavailable]
+ *
+ * Um recorte (--uf ou --turno 1) grava em .cache/overtime-partial.json, nunca em public/data. Se o catálogo
+ * não trouxer os BUs depois que o TSE os publicou, a ingestão falha em vez de gravar "indisponível";
+ * --allow-unavailable aceita conscientemente esse resultado.
  */
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { Open } from "unzipper";
 import { addOvertimeSections, CUTOFF_MIN, emptyOvertimeTotals, type BuSection } from "@/lib/overtime-cutoff";
 import { validateOvertime } from "@/lib/validation";
 import type { MunicipalitiesFile, NationalFile, OvertimeFile, StatesFile } from "@/types";
-import { addBuRow, parseBuHeader, parseCkanPackage, type BuHeader } from "./lib/bu";
+import {
+  addBuRow, assertBuMissingIsExpected, overtimeOutFile, parseBuHeader, parseCkanPackage, pickBuResources, PUBLISHED_OVERTIME, type BuHeader,
+} from "./lib/bu";
 import { ELE_T2, getJson } from "./lib/tse";
 
 const CKAN = "https://dadosabertos.tse.jus.br/api/3/action/package_show?id=resultados-2026-boletim-de-urna";
@@ -54,20 +60,28 @@ async function fetchCkan(): Promise<ReturnType<typeof parseCkanPackage>> {
   return parseCkanPackage(await res.json());
 }
 
+/** `overtime.json` publicado hoje, ou `null` se não existir ou não for legível. */
+async function readPublished(): Promise<OvertimeFile | null> {
+  try {
+    return JSON.parse(await readFile(PUBLISHED_OVERTIME, "utf8")) as OvertimeFile;
+  } catch {
+    return null;
+  }
+}
+
 /** Monta o overtime.json em memória; quem chama valida antes de gravar. */
 export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> {
   const round = Number(arg("turno") ?? 2);
   const onlyUf = arg("uf")?.toUpperCase();
   const baseMeta = { source: "TSE — Boletim de Urna (dados abertos)", url: "https://dadosabertos.tse.jus.br/dataset/resultados-2026-boletim-de-urna", reference: "—", generatedAt };
 
-  const resources = await fetchCkan();
-  const label = round === 2 ? /Segundo turno/i : /Primeiro turno/i;
-  const files = resources.filter((r) => /Boletim de Urna/i.test(r.name) && label.test(r.name) && !/Hash/i.test(r.name));
-  const wanted = onlyUf ? files.filter((f) => f.name.startsWith(`${onlyUf} -`)) : files;
+  const wanted = pickBuResources(await fetchCkan(), round, onlyUf);
 
   if (wanted.length === 0) {
+    assertBuMissingIsExpected({ round, uf: onlyUf, previous: await readPublished(), allowUnavailable: process.argv.includes("--allow-unavailable") });
     const out: OvertimeFile = {
       status: "unavailable",
+      unavailableKind: "not-published",
       meta: { ...baseMeta, reference: `catálogo consultado em ${generatedAt}` },
       brasiliaCutoff: "17:00",
       reason: `Até a consulta (${generatedAt}), o TSE ainda não publicou nos dados abertos os Boletins de Urna do ${round}º turno. Esse é o único arquivo público com a hora de encerramento de cada seção. Nenhum número foi estimado.`,
@@ -107,7 +121,9 @@ export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> 
 
 /** Uso isolado: valida o overtime.json contra os dados já publicados e só grava se a validação passar. */
 async function main(): Promise<void> {
-  const outFile = arg("out") ?? "public/data/overtime.json";
+  // Recorte por UF (--uf) ou 1º turno não fecham com os totais publicados: não validam e nunca vão para public/data.
+  const partial = Boolean(arg("uf")) || (arg("turno") ?? "2") !== "2";
+  const outFile = overtimeOutFile(arg("out"), partial);
   const out = await buildOvertime(new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }));
   const read = async <T>(f: string): Promise<T> => JSON.parse(await readFile(`public/data/${f}`, "utf8")) as T;
   const [national, states, munis] = await Promise.all([
@@ -115,8 +131,6 @@ async function main(): Promise<void> {
     read<StatesFile>("states.json"),
     read<MunicipalitiesFile>("municipios.json"),
   ]);
-  // Recorte por UF (--uf) ou 1º turno não fecham com os totais publicados: só valida o arquivo completo do 2º turno.
-  const partial = Boolean(arg("uf")) || (arg("turno") ?? "2") !== "2";
   if (!partial) {
     const errors = validateOvertime(out, national, states, munis).filter((c) => c.level === "error");
     if (errors.length > 0) {
@@ -124,7 +138,9 @@ async function main(): Promise<void> {
       throw new Error(`Validação do overtime falhou (${errors.length}); ${outFile} não foi alterado.`);
     }
   }
-  await writeFile(outFile, JSON.stringify(out));
+  await mkdir(path.dirname(outFile), { recursive: true });
+  await writeFile(`${outFile}.tmp`, JSON.stringify(out));
+  await rename(`${outFile}.tmp`, outFile);
   console.log(`Escrito: ${outFile}`);
 }
 

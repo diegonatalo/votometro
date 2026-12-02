@@ -122,6 +122,8 @@ export type OvertimeFile = {
   status: "available" | "unavailable";
   meta: SourceMeta;
   reason?: string;
+  /** Por que está indisponível: o TSE ainda não publicou os BUs ou a ingestão não conseguiu obtê-los. */
+  unavailableKind?: "not-published" | "fetch-failed";
   brasiliaCutoff: string;
   round?: number;
   total?: { after: OvertimeGroup; upTo: OvertimeGroup; noTime: number };

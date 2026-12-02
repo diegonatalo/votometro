@@ -54,42 +54,42 @@ const errorsOf = (f: ReturnType<typeof fixture>) =>
 
 describe("validateAll", () => {
   it("não acusa erro quando os dados batem com os totais de referência", () => {
-    expect(errorsOf(fixture())).toEqual([]);
+    expect(errorsOf(withOvertime())).toEqual([]);
   });
 
   it("devolve também as linhas informativas", () => {
-    const f = fixture();
+    const f = withOvertime();
     const levels = validateAll(f.nationalFile, f.statesFile, f.munisFile, f.overtimeFile).map((c) => c.level);
     expect(levels).toContain("ok");
     expect(levels).toContain("info");
   });
 
   it("acusa quando os votos de Lula não batem", () => {
-    const f = fixture();
+    const f = withOvertime();
     f.nationalFile.national.lula += 1;
     expect(errorsOf(f).some((e) => e.text.includes("Lula"))).toBe(true);
   });
 
   it("acusa quando estados + exterior não somam o nacional", () => {
-    const f = fixture();
+    const f = withOvertime();
     f.statesFile.states[0].flavio += 7;
     expect(errorsOf(f).some((e) => e.text.includes("Soma estados + exterior"))).toBe(true);
   });
 
   it("acusa quando a soma dos municípios diverge da UF", () => {
-    const f = fixture();
+    const f = withOvertime();
     f.munisFile.rows[0][3] += 1;
     expect(errorsOf(f).some((e) => e.text.startsWith("AC:"))).toBe(true);
   });
 
   it("acusa quando a identidade de contagem falha", () => {
-    const f = fixture();
+    const f = withOvertime();
     f.nationalFile.abroad.blank += 1;
     expect(errorsOf(f).some((e) => e.text.includes("Identidade"))).toBe(true);
   });
 
   it("acusa número de UFs diferente de 27", () => {
-    const f = fixture();
+    const f = withOvertime();
     f.statesFile.states.pop();
     expect(errorsOf(f).some((e) => e.text.includes("UFs"))).toBe(true);
   });
@@ -137,9 +137,17 @@ describe("validateOvertime", () => {
     expect(errorsOf(f)).toEqual([]);
   });
 
-  it("arquivo indisponível vira só uma linha informativa", () => {
+  it("arquivo indisponível é erro depois que o TSE publicou os BUs (VOT-13)", () => {
     const f = fixture();
     expect(validateOvertime(f.overtimeFile, f.nationalFile, f.statesFile, f.munisFile)).toEqual([
+      { level: "error", text: "Depois das 17h: indisponível, mas o TSE já publicou os Boletins de Urna do 2º turno (BUs ainda não publicados)" },
+    ]);
+    expect(errorsOf(f).some((e) => e.text.includes("já publicou os Boletins de Urna"))).toBe(true);
+  });
+
+  it("antes da publicação dos BUs, arquivo indisponível vira só uma linha informativa", () => {
+    const f = fixture();
+    expect(validateOvertime(f.overtimeFile, f.nationalFile, f.statesFile, f.munisFile, false)).toEqual([
       { level: "info", text: "Depois das 17h: indisponível (BUs ainda não publicados)" },
     ]);
   });

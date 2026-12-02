@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { BuSection } from "@/lib/overtime-cutoff";
-import { addBuRow, BU_COLUMNS, parseBuHeader, parseCkanPackage } from "@/scripts/lib/bu";
+import path from "node:path";
+import {
+  addBuRow, assertBuMissingIsExpected, BU_COLUMNS, overtimeOutFile, PARTIAL_OVERTIME, parseBuHeader, parseCkanPackage, pickBuResources, PUBLISHED_OVERTIME,
+} from "@/scripts/lib/bu";
 
 describe("parseCkanPackage", () => {
   const resource = { name: "AC - Boletim de Urna - Segundo turno - 26.10.2026", url: "https://x/bweb_2t_AC.zip", format: "ZIP" };
@@ -62,5 +65,67 @@ describe("addBuRow", () => {
   it("recusa contagem fora do formato, em vez de virar NaN", () => {
     expect(() => addBuRow(new Map(), h, row({ QT_VOTOS: "" }))).toThrow(/QT_VOTOS/);
     expect(() => addBuRow(new Map(), h, row({ QT_COMPARECIMENTO: "x" }))).toThrow(/QT_COMPARECIMENTO/);
+  });
+});
+
+describe("pickBuResources", () => {
+  const res = (name: string) => ({ name, url: `https://x/${name}.zip`, format: "ZIP" });
+  const catalog = [
+    res("AC - Boletim de Urna - Segundo turno - 26.10.2026"),
+    res("SP - Boletim de Urna - Segundo turno - 26.10.2026"),
+    res("SP - Boletim de Urna - Primeiro turno - 05.10.2026"),
+    res("SP - Hash do Boletim de Urna - Segundo turno"),
+    res("SP - Registro digital do voto - Segundo turno"),
+  ];
+
+  it("filtra os BUs do turno, sem os arquivos de hash", () => {
+    expect(pickBuResources(catalog, 2).map((r) => r.name.slice(0, 2))).toEqual(["AC", "SP"]);
+    expect(pickBuResources(catalog, 1)).toHaveLength(1);
+  });
+
+  it("filtra a UF pedida, sem diferenciar maiúsculas", () => {
+    expect(pickBuResources(catalog, 2, "sp")).toHaveLength(1);
+  });
+
+  it("catálogo renomeado não acha nada (o caso que o guarda abaixo pega)", () => {
+    expect(pickBuResources([res("AC - Boletim de Urna - 2º turno - 26.10.2026")], 2)).toEqual([]);
+  });
+});
+
+describe("assertBuMissingIsExpected (VOT-13)", () => {
+  it("falha quando o overtime.json publicado tinha dados", () => {
+    expect(() => assertBuMissingIsExpected({ round: 2, previous: { status: "available" }, buPublished: false })).toThrow(/publicado tem dados/);
+  });
+
+  it("falha quando os BUs do 2º turno já foram publicados", () => {
+    expect(() => assertBuMissingIsExpected({ round: 2, previous: null })).toThrow(/já publicou/);
+  });
+
+  it("falha quando a UF pedida não está no catálogo, mesmo com --allow-unavailable", () => {
+    expect(() => assertBuMissingIsExpected({ round: 2, uf: "xx", allowUnavailable: true })).toThrow(/UF XX/);
+  });
+
+  it("aceita indisponível antes da publicação, ou com --allow-unavailable", () => {
+    expect(() => assertBuMissingIsExpected({ round: 2, previous: { status: "unavailable" }, buPublished: false })).not.toThrow();
+    expect(() => assertBuMissingIsExpected({ round: 2, previous: { status: "available" }, allowUnavailable: true })).not.toThrow();
+    expect(() => assertBuMissingIsExpected({ round: 1, previous: null })).not.toThrow();
+  });
+});
+
+describe("overtimeOutFile (VOT-14)", () => {
+  it("o arquivo completo vai para public/data por padrão", () => {
+    expect(overtimeOutFile(undefined, false)).toBe(PUBLISHED_OVERTIME);
+    expect(overtimeOutFile("x.json", false)).toBe("x.json");
+  });
+
+  it("recorte parcial vai para .cache por padrão ou para o --out pedido", () => {
+    expect(overtimeOutFile(undefined, true)).toBe(PARTIAL_OVERTIME);
+    expect(overtimeOutFile("tmp/ac.json", true)).toBe("tmp/ac.json");
+  });
+
+  it("recorte parcial nunca sobrescreve o arquivo publicado", () => {
+    expect(() => overtimeOutFile(PUBLISHED_OVERTIME, true)).toThrow(/não pode sobrescrever/);
+    expect(() => overtimeOutFile(path.resolve(PUBLISHED_OVERTIME), true)).toThrow(/não pode sobrescrever/);
+    expect(() => overtimeOutFile("./public/data/../data/overtime.json", true)).toThrow(/não pode sobrescrever/);
   });
 });

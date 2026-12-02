@@ -1,4 +1,4 @@
-import { EXPECTED, UFS } from "./meta";
+import { BU_PUBLISHED, EXPECTED, UFS } from "./meta";
 import { indexMatches } from "./municipality-index";
 import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
@@ -67,15 +67,27 @@ const addGroups = (a: OvertimeGroup, b: OvertimeGroup): OvertimeGroup => ({
 /**
  * Valida o `overtime.json` (seções que fecharam depois das 17h, lidas dos Boletins de Urna) contra os
  * totais já conferidos: os BUs dos estados somam o nacional sem o exterior, UF a UF, e o recorte por
- * município fecha com o da UF.
+ * município fecha com o da UF. Depois que o TSE publicou os BUs (`buPublished`), um arquivo "indisponível" é erro:
+ * só pode vir de uma ingestão que não achou os boletins, e publicaria um aviso falso sobre o TSE.
  */
-export function validateOvertime(overtime: OvertimeFile, national: NationalFile, states: StatesFile, munis: MunicipalitiesFile): Check[] {
+export function validateOvertime(
+  overtime: OvertimeFile,
+  national: NationalFile,
+  states: StatesFile,
+  munis: MunicipalitiesFile,
+  buPublished: boolean = BU_PUBLISHED,
+): Check[] {
   const out: Check[] = [];
   const check = (cond: boolean, ok: string, err: string) => out.push(cond ? { level: "ok", text: ok } : { level: "error", text: err });
   const tag = "Depois das 17h";
 
   if (overtime.status === "unavailable") {
-    out.push({ level: "info", text: `${tag}: indisponível (${overtime.reason ?? "sem motivo registrado"})` });
+    const reason = overtime.reason ?? "sem motivo registrado";
+    out.push(
+      buPublished
+        ? { level: "error", text: `${tag}: indisponível, mas o TSE já publicou os Boletins de Urna do 2º turno (${reason})` }
+        : { level: "info", text: `${tag}: indisponível (${reason})` },
+    );
     return out;
   }
   const { total, thresholds, byState, byMunicipality } = overtime;

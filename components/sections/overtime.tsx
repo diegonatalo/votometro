@@ -1,6 +1,6 @@
 import { fmtInt, fmtPct } from "@/lib/format";
 import { CANDIDATES } from "@/lib/meta";
-import { overtimeSummary } from "@/lib/overtime";
+import { overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import { SectionTitle } from "@/components/section-title";
 import { validPct } from "@/lib/stats";
 import type { MunicipalitiesFile, OvertimeFile, OvertimeGroup } from "@/types";
@@ -30,6 +30,7 @@ const Method = () => {
 
 export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: MunicipalitiesFile }) => {
   if (data.status === "unavailable" || !data.total) {
+    const copy = unavailableCopy(data);
     return (
       <section id="17h" aria-labelledby="h-17h" className="pt-20 sm:pt-28">
         <SectionTitle id="h-17h" n="04" em="do horário regular">Votação além</SectionTitle>
@@ -40,9 +41,9 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
             <path d="M60 38v22l14 9" fill="none" stroke="var(--ink)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="min-w-0 flex-[1_1_24rem]">
-            <p className="section-eyebrow">Aguardando o TSE</p>
-            <p className="font-display mt-2 text-3xl tracking-[-0.02em]">Dados ainda não disponíveis</p>
-            <p className="mt-2.5 max-w-2xl leading-relaxed text-ink-2">O TSE ainda não publicou os Boletins de Urna do 2º turno, único arquivo com a hora de encerramento das seções. Nenhum número foi estimado; a seção se preenche quando os arquivos saírem.</p>
+            <p className="section-eyebrow">{copy.eyebrow}</p>
+            <p className="font-display mt-2 text-3xl tracking-[-0.02em]">{copy.title}</p>
+            <p className="mt-2.5 max-w-2xl leading-relaxed text-ink-2">{copy.text}</p>
           </div>
         </div>
         <Method />

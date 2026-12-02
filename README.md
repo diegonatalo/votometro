@@ -133,7 +133,7 @@ Os arquivos de `public/data` já estão no projeto, então você pode pular o `b
 | `pnpm build` | Valida os totais e gera o build de produção (falha se os números não baterem) |
 | `pnpm build-data` | Baixa os dados do TSE e do IBGE e regenera `public/data` |
 | `pnpm validate` | Roda só a validação sobre os JSON já gerados |
-| `pnpm overtime` | Procura os Boletins de Urna do 2º turno e regenera o painel das 17h |
+| `pnpm overtime` | Procura os Boletins de Urna do 2º turno e regenera o painel das 17h (falha, sem mexer no arquivo, se o catálogo do TSE não os trouxer). Com `--uf XX` ou `--turno 1`, grava o recorte em `.cache/overtime-partial.json` |
 | `pnpm typecheck` | Checa os tipos com o TypeScript |
 
 > [!NOTE]
