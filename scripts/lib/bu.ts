@@ -1,4 +1,7 @@
+import path from "node:path";
+import { BU_PUBLISHED } from "@/lib/meta";
 import { minutesOfDay, splitCsv, type BuSection } from "@/lib/overtime-cutoff";
+import type { OvertimeFile } from "@/types";
 import { toCount } from "./tse";
 
 /** Recurso do catálogo CKAN dos dados abertos do TSE. */
@@ -19,6 +22,59 @@ export function parseCkanPackage(json: unknown): CkanRes[] {
     if (typeof name !== "string" || typeof url !== "string") return fail(`recurso ${i} sem name ou url`);
     return { name, url, format: typeof format === "string" ? format : "" };
   });
+}
+
+/** Filtra no catálogo os zips de Boletim de Urna do turno (sem os arquivos de hash), opcionalmente de uma UF. */
+export function pickBuResources(resources: CkanRes[], round: number, uf?: string): CkanRes[] {
+  const label = round === 2 ? /Segundo turno/i : /Primeiro turno/i;
+  const files = resources.filter((r) => /Boletim de Urna/i.test(r.name) && label.test(r.name) && !/Hash/i.test(r.name));
+  return uf ? files.filter((f) => f.name.startsWith(`${uf.toUpperCase()} -`)) : files;
+}
+
+export type MissingBuContext = {
+  round: number;
+  uf?: string;
+  /** `overtime.json` publicado hoje, se houver. */
+  previous?: Pick<OvertimeFile, "status"> | null;
+  /** `--allow-unavailable`: aceita conscientemente gravar "indisponível". */
+  allowUnavailable?: boolean;
+  /** O TSE já publicou os BUs do 2º turno (padrão: `BU_PUBLISHED`). */
+  buPublished?: boolean;
+};
+
+/**
+ * Decide o que fazer quando o catálogo não traz nenhum BU do pedido. Falha alto (lança) quando a ausência
+ * não é crível: UF pedida sem arquivo, BUs do 2º turno já publicados ou um `overtime.json` publicado com dados.
+ * Assim um catálogo reorganizado pelo TSE não vira o aviso falso "o TSE ainda não publicou".
+ */
+export function assertBuMissingIsExpected({ round, uf, previous, allowUnavailable = false, buPublished = BU_PUBLISHED }: MissingBuContext): void {
+  const hint = "O catálogo do TSE pode ter mudado o nome dos recursos; confira e ajuste o filtro. overtime.json não foi alterado.";
+  if (uf) throw new Error(`Nenhum Boletim de Urna do ${round}º turno para a UF ${uf.toUpperCase()} no catálogo do TSE. ${hint}`);
+  if (allowUnavailable) return;
+  if (previous?.status === "available") {
+    throw new Error(`O overtime.json publicado tem dados, mas o catálogo do TSE não trouxe nenhum Boletim de Urna do ${round}º turno. ${hint}`);
+  }
+  if (round === 2 && buPublished) {
+    throw new Error(`O TSE já publicou os Boletins de Urna do 2º turno, mas o catálogo não trouxe nenhum. ${hint}`);
+  }
+}
+
+/** Caminho publicado do painel das 17h. */
+export const PUBLISHED_OVERTIME = "public/data/overtime.json";
+/** Destino padrão de um recorte (`--uf` ou `--turno 1`), fora de `public/data`. */
+export const PARTIAL_OVERTIME = ".cache/overtime-partial.json";
+
+/**
+ * Para onde `pnpm overtime` grava. Um recorte parcial não fecha com os totais publicados e por isso
+ * nunca pode ir para `public/data/overtime.json`: vai para `.cache/` ou para um `--out` diferente.
+ */
+export function overtimeOutFile(out: string | undefined, partial: boolean): string {
+  if (!partial) return out ?? PUBLISHED_OVERTIME;
+  const file = out ?? PARTIAL_OVERTIME;
+  if (path.resolve(file) === path.resolve(PUBLISHED_OVERTIME)) {
+    throw new Error(`Recorte parcial (--uf ou --turno diferente de 2) não pode sobrescrever ${PUBLISHED_OVERTIME}; use outro --out.`);
+  }
+  return file;
 }
 
 /** Colunas do CSV do Boletim de Urna que a ingestão usa. */

@@ -1,4 +1,4 @@
-import type { OvertimeGroup } from "@/types";
+import type { OvertimeFile, OvertimeGroup } from "@/types";
 
 export type OvertimeCandidate = {
   id: "lula" | "flavio";
@@ -46,3 +46,20 @@ export function overtimeSummary(after: OvertimeGroup, upTo: OvertimeGroup): Over
     candidates,
   };
 }
+
+/**
+ * Texto do painel sem dados. Só afirma que o TSE "ainda não publicou" quando a ingestão registrou isso
+ * (`unavailableKind: "not-published"`); qualquer outro caso diz apenas que os dados não foram obtidos.
+ */
+export const unavailableCopy = (data: Pick<OvertimeFile, "status" | "unavailableKind">) =>
+  data.status === "unavailable" && data.unavailableKind === "not-published"
+    ? {
+        eyebrow: "Aguardando o TSE",
+        title: "Dados ainda não disponíveis",
+        text: "O TSE ainda não publicou os Boletins de Urna do 2º turno, único arquivo com a hora de encerramento das seções. Nenhum número foi estimado; a seção se preenche quando os arquivos saírem.",
+      }
+    : {
+        eyebrow: "Dados indisponíveis",
+        title: "Não foi possível obter os dados",
+        text: "Não conseguimos obter os Boletins de Urna do 2º turno, único arquivo com a hora de encerramento das seções. Nenhum número foi estimado.",
+      };

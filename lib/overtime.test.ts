@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overtimeSummary } from "@/lib/overtime";
+import { overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import type { OvertimeGroup } from "@/types";
 
 const group = (g: Partial<OvertimeGroup>): OvertimeGroup => ({ sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0, ...g });
@@ -34,5 +34,24 @@ describe("overtimeSummary", () => {
     const empty = overtimeSummary(group({}), group({}));
     expect(empty.ofAllVotes).toBe(0);
     expect(empty.candidates.every((c) => c.validShare === 0 && c.ofCandidateTotal === 0)).toBe(true);
+  });
+});
+
+describe("unavailableCopy (VOT-13)", () => {
+  it("só diz que o TSE ainda não publicou quando a ingestão registrou isso", () => {
+    const c = unavailableCopy({ status: "unavailable", unavailableKind: "not-published" });
+    expect(c.eyebrow).toBe("Aguardando o TSE");
+    expect(c.text).toContain("O TSE ainda não publicou");
+  });
+
+  it("falha de obtenção não culpa o TSE", () => {
+    const c = unavailableCopy({ status: "unavailable", unavailableKind: "fetch-failed" });
+    expect(c.title).toBe("Não foi possível obter os dados");
+    expect(c.text).not.toContain("TSE ainda não publicou");
+  });
+
+  it("sem o motivo registrado (ou disponível sem totais), não afirma nada sobre o TSE", () => {
+    expect(unavailableCopy({ status: "unavailable" }).title).toBe("Não foi possível obter os dados");
+    expect(unavailableCopy({ status: "available" }).title).toBe("Não foi possível obter os dados");
   });
 });

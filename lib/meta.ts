@@ -49,3 +49,9 @@ export const EXPECTED = {
   abroad: { lula: 200_154, flavio: 171_497 },
   round1: { lula: 53_879_538, flavio: 56_104_503 },
 } as const;
+
+/**
+ * O TSE publicou os Boletins de Urna do 2º turno nos dados abertos em 27/10/2026. Com isso, um
+ * `overtime.json` "indisponível" deixa de ser um estado legítimo: é falha da ingestão, e a validação o recusa.
+ */
+export const BU_PUBLISHED = true;
