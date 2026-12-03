@@ -7,6 +7,7 @@ import {
   minutesOfDay,
   modeOpeningHours,
   splitCsv,
+  stateOpeningHour,
   type BuSection,
 } from "@/lib/overtime-cutoff";
 
@@ -61,6 +62,21 @@ describe("modeOpeningHours", () => {
   });
 });
 
+describe("stateOpeningHour", () => {
+  it("usa a hora cheia mais comum entre todas as seções da UF, não a dos municípios", () => {
+    // Município 1 (3 seções) abre às 8h; municípios 2 e 3 (1 seção cada) às 7h: a UF fica com 8h.
+    expect(stateOpeningHour([
+      sec("1", hm(8), NaN), sec("1", hm(8, 1), NaN), sec("1", hm(8, 2), NaN), sec("2", hm(7), NaN), sec("3", hm(7, 5), NaN),
+    ])).toBe(8);
+  });
+
+  it("em empate, fica a hora que apareceu primeiro; sem horário nenhum, não há hora", () => {
+    expect(stateOpeningHour([sec("1", hm(7, 59), NaN), sec("2", hm(8, 1), NaN)])).toBe(7);
+    expect(stateOpeningHour([sec("1", NaN, NaN)])).toBeUndefined();
+    expect(stateOpeningHour([])).toBeUndefined();
+  });
+});
+
 describe("closingDelay e isAfterCutoff", () => {
   it("abertura padrão às 8h: o horário termina às 17h e a tolerância é de 15 min", () => {
     expect(closingDelay(hm(17, 10), 8)).toBe(10);
@@ -98,5 +114,25 @@ describe("addOvertimeSections", () => {
     expect(acc.byState.SP).toEqual({ after: acc.total.after, upTo: acc.total.upTo });
     expect(acc.byMunicipality).toEqual({ "3500001": [1, 9, 1, 12], "3500002": [1, 4, 3, 10] });
     expect(acc.thresholds.map((t) => t.sections)).toEqual([3, 2, 2, 1, 0]);
+  });
+
+  it("registra a hora de abertura da UF e só os municípios em que a hora mais comum é outra (VOT-02)", () => {
+    const acc = emptyOvertimeTotals();
+    const ibge: Record<string, string> = { "1": "1300001", "2": "1300002", "3": "1300003" };
+    addOvertimeSections(acc, "AM", [
+      sec("1", hm(7), hm(16)), sec("1", hm(7, 2), hm(16)), sec("1", hm(7, 1), hm(16)),
+      // Município 2 abre às 6h locais: corte às 15h locais, sem mudar o corte do município 1.
+      sec("2", hm(6), hm(15, 30)), sec("2", hm(6, 3), hm(15)),
+      // Município 4 sem código IBGE conhecido: não entra no registro.
+      sec("4", hm(9), hm(18)),
+    ], (mun) => ibge[mun]);
+    expect(acc.openingHours).toEqual({ byState: { AM: 7 }, divergent: { "1300002": 6 } });
+    expect(acc.byMunicipality).toEqual({ "1300002": [1, 4, 3, 10] });
+  });
+
+  it("UF sem nenhuma seção com horário de abertura não registra hora", () => {
+    const acc = emptyOvertimeTotals();
+    addOvertimeSections(acc, "AC", [sec("1", NaN, hm(17))], () => "1200001");
+    expect(acc.openingHours).toEqual({ byState: {}, divergent: {} });
   });
 });

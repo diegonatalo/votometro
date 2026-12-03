@@ -131,6 +131,12 @@ export type OvertimeFile = {
   byState?: Record<string, { after: OvertimeGroup; upTo: OvertimeGroup }>;
   /** ibge → [sectionsAfter, lula, flavio, turnout] */
   byMunicipality?: Record<string, [number, number, number, number]>;
+  /**
+   * Hora cheia de abertura mais comum nos BUs (hora local da urna, 0–23): por UF e, só para os municípios em que
+   * ela difere da UF, por município (ibge → hora). É o que os BUs registram, não um horário oficial. Arquivos
+   * gerados antes deste campo não o têm.
+   */
+  openingHours?: { byState: Record<string, number>; divergent: Record<string, number> };
 };
 
 /** De onde veio um arquivo baixado na ingestão. */

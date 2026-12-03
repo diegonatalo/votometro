@@ -63,3 +63,45 @@ export const unavailableCopy = (data: Pick<OvertimeFile, "status" | "unavailable
         title: "Não foi possível obter os dados",
         text: "Não conseguimos obter os Boletins de Urna do 2º turno, único arquivo com a hora de encerramento das seções. Nenhum número foi estimado.",
       };
+
+/** Município cuja hora de abertura mais comum (nos BUs) difere da mais comum no estado. */
+export type OpeningDivergence = {
+  ibge: string;
+  /** Hora cheia local mais comum de abertura no município. */
+  hour: number;
+  /** Hora cheia local mais comum de abertura no estado. */
+  stateHour: number;
+  /** Seções do município que fecharam depois do horário. */
+  sectionsAfter: number;
+};
+
+/**
+ * Municípios com hora de abertura mais comum diferente da do estado, das que mais pesam no painel (seções
+ * depois do horário) para as que menos pesam. Vazio quando o arquivo não tem o registro (`openingHours`).
+ */
+export function openingDivergences(
+  data: Pick<OvertimeFile, "openingHours" | "byMunicipality">,
+  ufOf: (ibge: string) => string | undefined,
+): OpeningDivergence[] {
+  const opening = data.openingHours;
+  if (!opening) return [];
+  const out: OpeningDivergence[] = [];
+  for (const [ibge, hour] of Object.entries(opening.divergent)) {
+    const uf = ufOf(ibge);
+    const stateHour = uf === undefined ? undefined : opening.byState[uf];
+    if (stateHour === undefined || stateHour === hour) continue;
+    out.push({ ibge, hour, stateHour, sectionsAfter: data.byMunicipality?.[ibge]?.[0] ?? 0 });
+  }
+  return out.sort((a, b) => b.sectionsAfter - a.sectionsAfter || a.ibge.localeCompare(b.ibge));
+}
+
+/** Aviso curto ao lado do município: a hora que o BU registra, sem afirmar qual seria a oficial. */
+export const openingDivergenceLabel = (d: Pick<OpeningDivergence, "hour" | "stateHour">) =>
+  `urnas abriram às ${d.hour}h locais (no estado, ${d.stateHour}h)`;
+
+/** Texto do aviso do painel quando há municípios com hora de abertura diferente da do estado; `null` se não há. */
+export function openingDivergenceNote(count: number): string | null {
+  if (count === 0) return null;
+  const where = count === 1 ? "Em 1 município" : `Em ${count.toLocaleString("pt-BR")} municípios`;
+  return `${where}, a hora mais comum de abertura das urnas é diferente da mais comum no estado. Nesses casos, o fim do horário regular foi calculado a partir da hora do próprio município, mais nove horas. Isso costuma indicar outro fuso horário, mas pode vir também do relógio das urnas: o site compara só o que os boletins registram, sem uma tabela oficial de horários.`;
+}

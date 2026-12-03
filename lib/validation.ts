@@ -2,7 +2,7 @@ import { BU_PUBLISHED, EXPECTED, UFS } from "./meta";
 import { indexMatches } from "./municipality-index";
 import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
-import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, OvertimeGroup, SourceKind, SourcesFile, StatesFile, Tally } from "@/types";
+import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, SourceKind, SourcesFile, StatesFile, Tally } from "@/types";
 
 export type Check = {
   level: "ok" | "error" | "info";
@@ -175,6 +175,53 @@ export function validateOvertime(
     .map(([uf]) => uf);
   check(muniBad.length === 0, `${tag}: soma dos municípios = seções depois do horário de cada UF`, `${tag}: soma dos municípios ≠ UF em ${muniBad.join(", ")}`);
 
+  out.push(...validateOpeningHours(overtime.openingHours, rows));
+  return out;
+}
+
+const isHour = (h: unknown) => Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 23;
+
+/**
+ * Confere o registro da hora de abertura mais comum (`openingHours`) e informa quantos municípios têm hora
+ * mais comum diferente da do estado: neles o fim do horário regular foi deduzido de outra hora, e o número
+ * fica auditável. A hora é a dos BUs, não um horário oficial; a divergência é informação, não erro.
+ */
+function validateOpeningHours(opening: OvertimeFile["openingHours"], rows: Map<string, MunicipalityTuple>): Check[] {
+  const tag = "Depois das 17h: hora de abertura";
+  if (!opening) {
+    return [{ level: "info", text: `${tag} não registrada por município (arquivo gerado antes do registro; entra na próxima ingestão)` }];
+  }
+  const out: Check[] = [];
+  const ufs = Object.keys(opening.byState).sort().join(", ");
+  const badState = Object.values(opening.byState).filter((h) => !isHour(h)).length;
+  out.push(
+    ufs === UFS.map((u) => u.uf).sort().join(", ") && badState === 0
+      ? { level: "ok", text: `${tag} mais comum registrada nas 27 UFs` }
+      : { level: "error", text: `${tag}: registro por UF incompleto ou com hora inválida (${ufs})` },
+  );
+  const divergent = Object.entries(opening.divergent);
+  const bad = divergent.filter(([ibge, h]) => {
+    const r = rows.get(ibge);
+    return !r || !isHour(h) || h === opening.byState[r[2]];
+  }).length;
+  if (bad > 0) {
+    out.push({ level: "error", text: `${tag}: ${bad} município(s) divergente(s) desconhecido(s), com hora inválida ou igual à do estado` });
+    return out;
+  }
+  const examples = divergent
+    .map(([ibge, h]) => {
+      const r = rows.get(ibge)!;
+      return { label: `${r[1]} (${r[2]}): ${h}h, no estado ${opening.byState[r[2]]}h`, sort: `${r[2]} ${r[1]}` };
+    })
+    .sort((a, b) => a.sort.localeCompare(b.sort, "pt-BR"));
+  const list = examples.slice(0, 10).map((e) => e.label).join("; ");
+  out.push({
+    level: "info",
+    text:
+      divergent.length === 0
+        ? `${tag}: em todos os municípios a hora mais comum é a do estado`
+        : `${tag}: ${n(divergent.length)} município(s) com hora mais comum diferente da do estado (${list}${divergent.length > 10 ? "; …" : ""})`,
+  });
   return out;
 }
 
