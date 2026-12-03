@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getJson, isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
 
 const raw = {
   dg: "07/11/2026",
@@ -146,5 +146,21 @@ describe("sourceMeta", () => {
     const meta = sourceMeta("TSE — Resultados (1º turno)", "https://x/br.json", national, "agora");
     expect(meta).toEqual({ source: "TSE — Resultados (1º turno)", url: "https://x/br.json", reference: "07/11/2026 20:00:00", generatedAt: "agora" });
     expect(meta.reference).not.toBe(acre.generation);
+  });
+});
+
+describe("getJson", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("resposta 200 que não é JSON falha na hora, sem novas tentativas", async () => {
+    const fetchMock = vi.fn(async () => new Response("<html>manutenção</html>", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getJson("x/y.json", { cache: false })).rejects.toThrow(/não é JSON em x\/y\.json/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("devolve o JSON quando a resposta é válida", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response('{"ok":1}', { status: 200 })));
+    await expect(getJson("x/z.json", { cache: false })).resolves.toEqual({ ok: 1 });
   });
 });

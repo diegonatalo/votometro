@@ -19,20 +19,25 @@ type RawNat = { carg: { agr: { nm: string; com?: string; par: { sg: string; nm: 
 
 const PHOTO_BASE = "https://resultados.tse.jus.br/oficial/ele2026/6258/fotos/br";
 
-async function downloadPhoto(sq: string): Promise<string> {
-  const rel = `img/candidatos/${sq}.jpeg`;
-  const dest = `public/${rel}`;
-  try { if ((await stat(dest)).size > 0) return `/${rel}`; } catch { /* baixar */ }
-  await mkdir("public/img/candidatos", { recursive: true });
+const PHOTO_DIR = "public/img/candidatos";
+
+/**
+ * Baixa a foto em memória se ela ainda não existe em public/ e a guarda em `pending`; ela só é gravada junto com os
+ * dados, depois da validação. Devolve o caminho público.
+ */
+async function fetchPhoto(sq: string, pending: Map<string, Buffer>): Promise<string> {
+  const dest = `${PHOTO_DIR}/${sq}.jpeg`;
+  const url = `/img/candidatos/${sq}.jpeg`;
+  try { if ((await stat(dest)).size > 0) return url; } catch { /* baixar */ }
   const res = await fetch(`${PHOTO_BASE}/${sq}.jpeg`);
   if (!res.ok) throw new Error(`Foto ${sq}: HTTP ${res.status}`);
-  await writeFile(dest, Buffer.from(await res.arrayBuffer()));
-  return `/${rel}`;
+  pending.set(dest, Buffer.from(await res.arrayBuffer()));
+  return url;
 }
 
 const properName = (s: string) => titleCase(s);
 
-async function buildCandidates(): Promise<Candidate[]> {
+async function buildCandidates(photos: Map<string, Buffer>): Promise<Candidate[]> {
   const raw = (await getJson(unitPath(ELE_T2, "br"))) as RawNat;
   const out: Candidate[] = [];
   for (const agr of raw.carg[0]?.agr ?? []) {
@@ -44,8 +49,8 @@ async function buildCandidates(): Promise<Candidate[]> {
         if (!v) throw new Error(`Vice não encontrado para ${c.nmu}`);
         out.push({
           id, sq: c.sqcand, number: c.n, name: properName(c.nm), ballotName: properName(c.nmu), party: par.sg, partyName: properName(par.nm),
-          coalition: agr.com ?? par.sg, electionStatus: c.st, photo: await downloadPhoto(c.sqcand),
-          vice: { sq: v.sqcand, name: properName(v.nm), ballotName: properName(v.nmu), party: v.sgp, photo: await downloadPhoto(v.sqcand) },
+          coalition: agr.com ?? par.sg, electionStatus: c.st, photo: await fetchPhoto(c.sqcand, photos),
+          vice: { sq: v.sqcand, name: properName(v.nm), ballotName: properName(v.nmu), party: v.sgp, photo: await fetchPhoto(v.sqcand, photos) },
         });
       }
     }
@@ -58,8 +63,9 @@ function brasiliaNow(): string {
 }
 
 /** Grava cada arquivo num temporário ao lado e troca pelo definitivo, para não deixar arquivo pela metade. */
-async function writeAll(files: Map<string, string>): Promise<void> {
+async function writeAll(files: Map<string, string | Buffer>): Promise<void> {
   await mkdir(`${OUT}/geo`, { recursive: true });
+  await mkdir(PHOTO_DIR, { recursive: true });
   for (const [file, content] of files) {
     await writeFile(`${file}.tmp`, content);
     await rename(`${file}.tmp`, file);
@@ -109,8 +115,9 @@ async function main() {
   const { ids: geoIds, files: geoFiles } = await buildGeo();
   const noGeo = rows.filter((r) => !geoIds.has(r[0])).map((r) => `${r[1]} (${r[2]})`);
   const notes = buildNotes(nationalUnit.tally, abroad.tally, nationalUnit.counting, rows.length, geoIds.size, noGeo);
+  const photos = new Map<string, Buffer>();
   const national: NationalFile = {
-    candidates: await buildCandidates(),
+    candidates: await buildCandidates(photos),
     meta: meta2, national: nationalUnit.tally, abroad: abroad.tally,
     round1: { meta: meta1, national: t1National, abroad: t1Abroad, states: t1States }, notes,
   };
@@ -120,15 +127,15 @@ async function main() {
   const index = toMunicipalityIndex(munis);
   const overtime = await buildOvertime(generatedAt);
 
-  // Valida tudo em memória: se algo não fechar, public/data fica como estava.
+  // Valida tudo em memória: se algo não fechar, public/data e as fotos ficam como estavam.
   console.log("\nValidação dos totais:");
   const ok = reportChecks([...validateAll(national, states, munis, overtime), validateMunicipalityIndex(index, munis)]);
   if (!ok) {
-    console.error("Nada foi gravado em public/data.");
+    console.error("Nada foi gravado em public/data nem em public/img.");
     process.exit(1);
   }
 
-  const files = new Map<string, string>(geoFiles);
+  const files = new Map<string, string | Buffer>([...geoFiles, ...photos]);
   files.set(`${OUT}/national.json`, JSON.stringify(national));
   files.set(`${OUT}/states.json`, JSON.stringify(states));
   files.set(`${OUT}/municipios.json`, JSON.stringify(munis));

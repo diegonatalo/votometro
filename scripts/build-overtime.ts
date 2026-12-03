@@ -11,7 +11,7 @@
  * não trouxer os BUs depois que o TSE os publicou, a ingestão falha em vez de gravar "indisponível";
  * --allow-unavailable aceita conscientemente esse resultado.
  */
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { Open } from "unzipper";
@@ -41,12 +41,41 @@ async function readSections(zipPath: string): Promise<BuSection[]> {
   return [...secs.values()];
 }
 
-async function download(url: string, dest: string): Promise<void> {
-  try { if ((await stat(dest)).size > 0) return; } catch { /* baixar */ }
+/** O zip abre (diretório central legível)? Um download interrompido deixa o arquivo truncado e falha aqui. */
+async function isReadableZip(file: string): Promise<boolean> {
+  try {
+    await Open.file(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Baixa o zip para o cache. O cache só vale se o zip abrir; um zip truncado é apagado e baixado de novo.
+ * O download vai para um temporário, é conferido (tamanho e leitura) e só então troca o definitivo.
+ */
+export async function download(url: string, dest: string): Promise<void> {
+  try {
+    if ((await stat(dest)).size > 0 && (await isReadableZip(dest))) return;
+    console.warn(`  cache inválido em ${dest}: baixando de novo`);
+    await rm(dest, { force: true });
+  } catch { /* sem cache: baixar */ }
   await mkdir(path.dirname(dest), { recursive: true });
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} em ${url}`);
-  await writeFile(dest, Buffer.from(await res.arrayBuffer()));
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const expected = Number(res.headers.get("content-length") ?? NaN);
+  if (Number.isFinite(expected) && expected !== bytes.length) {
+    throw new Error(`Download incompleto de ${url}: ${bytes.length} de ${expected} bytes`);
+  }
+  const tmp = `${dest}.tmp`;
+  await writeFile(tmp, bytes);
+  if (!(await isReadableZip(tmp))) {
+    await rm(tmp, { force: true });
+    throw new Error(`O arquivo baixado de ${url} não é um zip legível`);
+  }
+  await rename(tmp, dest);
 }
 
 function arg(name: string): string | undefined {
