@@ -1,6 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Tally, Round1Row, SourceMeta } from "@/types";
+import { cacheMaxAgeMs, isCacheFresh, recordSource } from "./sources";
 
 export const TSE_BASE = "https://resultados.tse.jus.br/oficial/ele2026";
 export const ELE_T1 = "6257";
@@ -30,22 +31,32 @@ export function isRetryableStatus(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
-/** Baixa um JSON do TSE, com cache em disco e novas tentativas. */
-export async function getJson<T>(relPath: string, opts: { cache?: boolean } = {}): Promise<T> {
+/**
+ * Baixa um JSON do TSE, com cache em disco e novas tentativas. O cache vale por `cacheMaxAgeMs()`
+ * (`--cache-dias`); vencido, o arquivo é baixado de novo. O SHA-256 dos bytes usados (do cache ou do
+ * download) fica registrado com `recordSource`, para o `sources.json`.
+ */
+export async function getJson<T>(relPath: string, opts: { cache?: boolean; maxAgeMs?: number } = {}): Promise<T> {
   const useCache = opts.cache ?? true;
+  const url = `${TSE_BASE}/${relPath}`;
   const file = path.join(CACHE_DIR, relPath.replace(/[\\/]/g, "_"));
   if (useCache) {
     try {
-      return JSON.parse(await readFile(file, "utf8")) as T;
+      if (isCacheFresh((await stat(file)).mtimeMs, opts.maxAgeMs ?? cacheMaxAgeMs())) {
+        const cached = await readFile(file);
+        const json = JSON.parse(cached.toString("utf8")) as T;
+        recordSource("tse-resultados", url, cached);
+        return json;
+      }
     } catch {
-      /* sem cache */
+      /* sem cache válido: baixar */
     }
   }
   let lastErr: unknown;
   for (let attempt = 0; attempt < 30; attempt++) {
     try {
       await throttle();
-      const res = await fetch(`${TSE_BASE}/${relPath}`, { headers: { "user-agent": "votometro-build/1.0" } });
+      const res = await fetch(url, { headers: { "user-agent": "votometro-build/1.0" } });
       if (res.status === 429) penalize();
       if (!res.ok) {
         const err = new Error(`HTTP ${res.status} em ${relPath}`);
@@ -53,7 +64,8 @@ export async function getJson<T>(relPath: string, opts: { cache?: boolean } = {}
         if (!isRetryableStatus(res.status)) throw Object.assign(err, { fatal: true });
         throw err;
       }
-      const text = await res.text();
+      const body = Buffer.from(await res.arrayBuffer());
+      const text = body.toString("utf8");
       let json: T;
       try {
         json = JSON.parse(text) as T;
@@ -63,8 +75,9 @@ export async function getJson<T>(relPath: string, opts: { cache?: boolean } = {}
       }
       if (useCache) {
         await mkdir(CACHE_DIR, { recursive: true });
-        await writeFile(file, text);
+        await writeFile(file, body);
       }
+      recordSource("tse-resultados", url, body);
       return json;
     } catch (err) {
       if ((err as { fatal?: boolean }).fatal) throw err;

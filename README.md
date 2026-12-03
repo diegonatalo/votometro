@@ -141,7 +141,12 @@ Os arquivos de `public/data` já estão no projeto, então você pode pular o `b
 > servidor quebra. Se acontecer, pare o servidor, apague `.next` e inicie de novo.
 
 O TSE responde `429` quando recebe pedidos demais. O script espaça as requisições, pausa sozinho e guarda
-cada resposta em `.cache/tse`. Apague essa pasta (`rm -rf .cache`) para forçar um novo download.
+cada resposta em `.cache/tse` (e os Boletins de Urna em `.cache/bu`). O cache vale por 7 dias; depois disso o
+arquivo é baixado de novo. Para mudar o prazo, use `--cache-dias N` (ex.: `pnpm build-data --cache-dias 0`
+baixa tudo de novo).
+
+Cada ingestão grava em `public/data/sources.json` a lista dos arquivos usados (TSE e IBGE), com o
+SHA-256 e o tamanho de cada um, para conferir de onde vieram os dados publicados.
 
 ### 🔑 Variáveis de ambiente
 
@@ -189,9 +194,9 @@ Eles abrem cada página sem erros no console, seguem o botão da landing até o 
 ├── lib/            formatação, estatísticas, cores, geometria, validação, site
 ├── types/          tipos do domínio e declarações de CSS
 └── e2e/            testes Playwright e geração dos prints
-scripts/            build-data · build-geo · build-overtime · validate · lib/tse · lib/bu
+scripts/            build-data · build-geo · build-overtime · validate · lib/tse · lib/bu · lib/sources
 public/
-├── data/           JSON gerados (nacional, estados, municípios, 17h) e geo/ com os TopoJSON
+├── data/           JSON gerados (nacional, estados, municípios, 17h, origens com SHA-256) e geo/ com os TopoJSON
 ├── img/            fotos dos candidatos
 └── landing/        prints do app usados na landing
 docs/               banner e capturas de tela deste README
@@ -214,7 +219,7 @@ docs/               banner e capturas de tela deste README
 | **Cor do mapa** | Vermelho para Lula à frente, azul para Flávio Bolsonaro à frente, em 4 faixas pelo percentual do mais votado: 50–55%, 55–60%, 60–70% e 70% ou mais. |
 | **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
 | **Fonte e horário** | Cada seção mostra “Fonte: TSE”, o arquivo de origem e a data/hora de referência do arquivo. |
-| **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. |
+| **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. O fim do horário de cada município é a hora de abertura mais comum das urnas dele mais nove horas; quando essa hora difere da mais comum no estado, o painel avisa e a validação lista os municípios. |
 
 > [!NOTE]
 > O TSE publicou os Boletins de Urna do 2º turno em 27/10/2026. Os dados de `overtime.json` vêm dos boletins

@@ -1,6 +1,6 @@
 import { fmtInt, fmtPct } from "@/lib/format";
 import { CANDIDATES } from "@/lib/meta";
-import { overtimeSummary, unavailableCopy } from "@/lib/overtime";
+import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import { SectionTitle } from "@/components/section-title";
 import { validPct } from "@/lib/stats";
 import type { MunicipalitiesFile, OvertimeFile, OvertimeGroup } from "@/types";
@@ -18,7 +18,7 @@ const Method = () => {
           <strong className="text-ink">O que é medido.</strong> O Boletim de Urna (BU) de cada seção registra a hora de abertura e a de encerramento da urna, em horário local da urna, e os votos da seção. A votação regular vai das 8h às 17h de Brasília; quem está na fila às 17h ainda vota.
         </p>
         <p>
-          <strong className="text-ink">Como separamos.</strong> Para cada município, o horário regular de encerramento é a hora mais comum de abertura das seções mais nove horas. Assim o corte equivale a 17h de Brasília em qualquer fuso. Consideramos “encerrou depois do horário” a seção cujo BU registra encerramento mais de 15 minutos após esse corte, porque o fechamento da urna costuma ocorrer minutos depois das 17h mesmo sem fila. A tabela de limiares mostra quantas seções passam por cada tolerância.
+          <strong className="text-ink">Como separamos.</strong> Para cada município, o horário regular de encerramento é a hora mais comum de abertura das seções mais nove horas. Assim o corte equivale a 17h de Brasília em qualquer fuso. Consideramos “encerrou depois do horário” a seção cujo BU registra encerramento mais de 15 minutos após esse corte, porque o fechamento da urna costuma ocorrer minutos depois das 17h mesmo sem fila. A tabela de limiares mostra quantas seções passam por cada tolerância. Quando a hora mais comum de um município difere da mais comum no estado, o painel avisa.
         </p>
         <p>
           <strong className="text-ink">O que não é medido.</strong> Os arquivos públicos não registram a hora de cada voto. Por isso os números abaixo são o resultado <em>das seções</em> que encerraram depois do horário, e não dos votos dados depois das 17h. Nada é estimado ou projetado.
@@ -56,6 +56,10 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
   const pr = validPct(asTally(upTo));
   const sum = overtimeSummary(after, upTo);
   const nameOf = new Map(munis.rows.map((r) => [r[0], `${r[1]} (${r[2]})`]));
+  const ufOf = new Map(munis.rows.map((r) => [r[0], r[2]]));
+  const divergences = openingDivergences(data, (ibge) => ufOf.get(ibge));
+  const divergentBy = new Map(divergences.map((d) => [d.ibge, d]));
+  const divergenceNote = openingDivergenceNote(divergences.length);
   const topMun = Object.entries(data.byMunicipality ?? {})
     .sort((a, b) => b[1][0] - a[1][0])
     .slice(0, 12);
@@ -154,14 +158,29 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
           <ol className="mt-2 border-t border-line text-sm">
             {topMun.map(([ibge, v]) => {
               const p = validPct({ lula: v[1], flavio: v[2] });
+              const d = divergentBy.get(ibge);
               return (
-                <li key={ibge} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5">
+                <li key={ibge} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line py-1.5">
                   <span>{nameOf.get(ibge) ?? ibge}</span>
                   <span className="font-data text-xs text-ink-2">{fmtInt(v[0])} seções · L {fmtPct(p.lula, 1)} · F {fmtPct(p.flavio, 1)}</span>
+                  {d && <span className="w-full text-xs text-ink-2">Atenção: {openingDivergenceLabel(d)}</span>}
                 </li>
               );
             })}
           </ol>
+          {divergenceNote && (
+            <div role="note" aria-label="Hora de abertura diferente da do estado" className="mt-4 rounded-2xl bg-surface-2 p-4 text-sm leading-relaxed">
+              <p>{divergenceNote}</p>
+              <ul className="mt-2 text-xs text-ink-2">
+                {divergences.slice(0, 8).map((d) => (
+                  <li key={d.ibge}>
+                    {nameOf.get(d.ibge) ?? d.ibge}: {openingDivergenceLabel(d)} · {fmtInt(d.sectionsAfter)} {d.sectionsAfter === 1 ? "seção" : "seções"} depois do horário
+                  </li>
+                ))}
+                {divergences.length > 8 && <li>e mais {fmtInt(divergences.length - 8)}</li>}
+              </ul>
+            </div>
+          )}
           <h3 className="section-eyebrow mt-6">Quantas seções passam por cada tolerância</h3>
           <ul className="font-data mt-2 flex flex-wrap gap-2 text-xs">
             {data.thresholds?.map((l) => (

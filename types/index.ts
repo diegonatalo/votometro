@@ -131,7 +131,22 @@ export type OvertimeFile = {
   byState?: Record<string, { after: OvertimeGroup; upTo: OvertimeGroup }>;
   /** ibge → [sectionsAfter, lula, flavio, turnout] */
   byMunicipality?: Record<string, [number, number, number, number]>;
+  /**
+   * Hora cheia de abertura mais comum nos BUs (hora local da urna, 0–23): por UF e, só para os municípios em que
+   * ela difere da UF, por município (ibge → hora). É o que os BUs registram, não um horário oficial. Arquivos
+   * gerados antes deste campo não o têm.
+   */
+  openingHours?: { byState: Record<string, number>; divergent: Record<string, number> };
 };
+
+/** De onde veio um arquivo baixado na ingestão. */
+export type SourceKind = "tse-resultados" | "tse-catalogo" | "tse-boletim-de-urna" | "tse-foto" | "ibge-malha";
+
+/** Arquivo baixado na ingestão, com o SHA-256 dos bytes usados para gerar os dados. */
+export type SourceFile = { kind: SourceKind; url: string; sha256: string; bytes: number };
+
+/** `sources.json`: os arquivos de origem dos dados publicados, para conferir e reproduzir a ingestão. */
+export type SourcesFile = { generatedAt: string; files: SourceFile[] };
 
 export function tallyFromTuple(t: MunicipalityTuple): Municipality {
   return {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { loadNational, loadOvertime, loadStates } from "@/lib/data";
 import { EXPECTED, UFS } from "@/lib/meta";
-import { validateAll, validateMunicipalityIndex, validateOvertime } from "@/lib/validation";
-import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, State, StatesFile, Tally } from "@/types";
+import { validateAll, validateMunicipalityIndex, validateOvertime, validateSources } from "@/lib/validation";
+import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, SourceFile, SourcesFile, State, StatesFile, Tally } from "@/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -224,6 +224,81 @@ describe("validateOvertime", () => {
     const checks = validateOvertime(f.overtime, f.nationalFile, f.statesFile, f.munisFile);
     expect(checks.filter((c) => c.level === "error")).toEqual([]);
     expect(checks.some((c) => c.level === "info" && c.text.includes("sem horário"))).toBe(true);
+  });
+});
+
+describe("validateOvertime: hora de abertura (VOT-02)", () => {
+  const withOpening = () => {
+    const f = withOvertime();
+    const sp = f.munisFile.rows.find((r) => r[2] === "SP")![0];
+    const am = f.munisFile.rows.find((r) => r[2] === "AM")![0];
+    f.overtime.openingHours = {
+      byState: Object.fromEntries(UFS.map((u) => [u.uf, u.uf === "AM" ? 7 : 8])),
+      divergent: { [am]: 6 },
+    };
+    return { ...f, sp, am };
+  };
+  const infos = (f: ReturnType<typeof withOvertime>) =>
+    validateOvertime(f.overtime, f.nationalFile, f.statesFile, f.munisFile).filter((c) => c.level === "info").map((c) => c.text);
+
+  it("informa quantos municípios têm hora de abertura mais comum diferente da do estado, com a hora de cada um", () => {
+    const f = withOpening();
+    expect(overtimeErrors(f)).toEqual([]);
+    expect(infos(f)).toContain("Depois das 17h: hora de abertura: 1 município(s) com hora mais comum diferente da do estado (Município (AM): 6h, no estado 7h)");
+  });
+
+  it("sem divergência, diz que todos seguem a hora do estado", () => {
+    const f = withOpening();
+    f.overtime.openingHours!.divergent = {};
+    expect(infos(f).some((t) => t.includes("em todos os municípios a hora mais comum é a do estado"))).toBe(true);
+  });
+
+  it("arquivo gerado antes do registro só informa, sem erro", () => {
+    const f = withOvertime();
+    expect(overtimeErrors(f)).toEqual([]);
+    expect(infos(f).some((t) => t.includes("não registrada por município"))).toBe(true);
+  });
+
+  it("acusa município desconhecido, hora fora de 0–23, hora igual à do estado e UF faltando", () => {
+    for (const mutate of [
+      (f: ReturnType<typeof withOpening>) => { f.overtime.openingHours!.divergent["9999999"] = 6; },
+      (f: ReturnType<typeof withOpening>) => { f.overtime.openingHours!.divergent[f.am] = 24; },
+      (f: ReturnType<typeof withOpening>) => { f.overtime.openingHours!.divergent[f.sp] = 8; },
+      (f: ReturnType<typeof withOpening>) => { delete f.overtime.openingHours!.byState.AC; },
+    ]) {
+      const f = withOpening();
+      mutate(f);
+      expect(overtimeErrors(f).some((e) => e.text.startsWith("Depois das 17h: hora de abertura"))).toBe(true);
+    }
+  });
+});
+
+describe("validateSources", () => {
+  const hash = "a".repeat(64);
+  const file = (over: Partial<SourceFile> = {}): SourceFile => ({ kind: "tse-resultados", url: "https://r/br.json", sha256: hash, bytes: 10, ...over });
+  const errorsOf = (s: SourcesFile | null) => validateSources(s).filter((c) => c.level === "error");
+
+  it("aceita um registro com hashes válidos e ao menos um arquivo de resultados", () => {
+    const checks = validateSources({ generatedAt: "agora", files: [file(), file({ kind: "tse-boletim-de-urna", url: "https://bu/ac.zip" })] });
+    expect(checks).toEqual([{ level: "ok", text: expect.stringContaining("2 arquivos com SHA-256") }]);
+  });
+
+  it("sem sources.json só avisa (dados gerados antes do registro)", () => {
+    expect(validateSources(null)).toEqual([{ level: "info", text: expect.stringContaining("sources.json ausente") }]);
+  });
+
+  it("recusa hash fora do formato, tamanho zero, URL sem https, tipo desconhecido e URL repetida", () => {
+    expect(errorsOf({ generatedAt: "x", files: [file({ sha256: "abc" })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ sha256: hash.toUpperCase() })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ bytes: 0 })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ url: "http://r/br.json" })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ kind: "outro" as SourceFile["kind"] })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file(), file()] })).toHaveLength(1);
+  });
+
+  it("recusa um registro sem nenhum arquivo de resultados do TSE", () => {
+    expect(errorsOf({ generatedAt: "x", files: [] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ kind: "ibge-malha" })] })).toHaveLength(1);
   });
 });
 

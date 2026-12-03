@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overtimeSummary, unavailableCopy } from "@/lib/overtime";
+import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import type { OvertimeGroup } from "@/types";
 
 const group = (g: Partial<OvertimeGroup>): OvertimeGroup => ({ sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0, ...g });
@@ -53,5 +53,39 @@ describe("unavailableCopy (VOT-13)", () => {
   it("sem o motivo registrado (ou disponível sem totais), não afirma nada sobre o TSE", () => {
     expect(unavailableCopy({ status: "unavailable" }).title).toBe("Não foi possível obter os dados");
     expect(unavailableCopy({ status: "available" }).title).toBe("Não foi possível obter os dados");
+  });
+});
+
+describe("hora de abertura diferente da do estado (VOT-02)", () => {
+  const ufOf = (ibge: string) => ({ "1300001": "AM", "1300002": "AM", "2600001": "PE", "3500001": "SP" })[ibge];
+  const data = {
+    openingHours: { byState: { AM: 7, PE: 8, SP: 8 }, divergent: { "1300001": 6, "1300002": 6, "2600001": 9 } },
+    byMunicipality: { "2600001": [7, 1, 1, 2] as [number, number, number, number] },
+  };
+
+  it("lista os divergentes com a hora do estado, os que têm mais seções depois do horário primeiro", () => {
+    expect(openingDivergences(data, ufOf)).toEqual([
+      { ibge: "2600001", hour: 9, stateHour: 8, sectionsAfter: 7 },
+      { ibge: "1300001", hour: 6, stateHour: 7, sectionsAfter: 0 },
+      { ibge: "1300002", hour: 6, stateHour: 7, sectionsAfter: 0 },
+    ]);
+  });
+
+  it("sem registro no arquivo (gerado antes), não há aviso", () => {
+    expect(openingDivergences({ byMunicipality: {} }, ufOf)).toEqual([]);
+    expect(openingDivergenceNote(0)).toBeNull();
+  });
+
+  it("ignora município sem UF conhecida ou com a mesma hora do estado", () => {
+    const odd = { openingHours: { byState: { SP: 8 }, divergent: { "9999999": 6, "3500001": 8 } } };
+    expect(openingDivergences(odd, ufOf)).toEqual([]);
+  });
+
+  it("o aviso diz a hora dos boletins e a do estado, sem afirmar um horário oficial", () => {
+    expect(openingDivergenceLabel({ hour: 6, stateHour: 7 })).toBe("urnas abriram às 6h locais (no estado, 7h)");
+    const note = openingDivergenceNote(12)!;
+    expect(note).toMatch(/^Em 12 municípios, a hora mais comum de abertura/);
+    expect(note).toContain("sem uma tabela oficial de horários");
+    expect(openingDivergenceNote(1)).toMatch(/^Em 1 município,/);
   });
 });

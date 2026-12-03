@@ -48,23 +48,40 @@ export function minutesOfDay(s: string | undefined): number {
   return Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16)) + Number(s.slice(17, 19) || 0) / 60;
 }
 
+/** A hora com mais seções. `sort` é estável: em empate, a primeira hora inserida no Map continua na frente. */
+const modeOf = (count: Map<number, number>): number => [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+
+/** Conta as seções por hora cheia de abertura, agrupadas por `keyOf`. Seções sem horário de abertura não entram. */
+function countOpeningHours(secs: readonly BuSection[], keyOf: (s: BuSection) => string): Map<string, Map<number, number>> {
+  const count = new Map<string, Map<number, number>>();
+  for (const s of secs) {
+    if (Number.isNaN(s.opens)) continue;
+    const h = Math.floor(s.opens / 60);
+    const key = keyOf(s);
+    const m = count.get(key) ?? new Map<number, number>();
+    m.set(h, (m.get(h) ?? 0) + 1);
+    count.set(key, m);
+  }
+  return count;
+}
+
 /**
  * Hora cheia de abertura mais comum de cada município. Seções sem horário de abertura não entram.
  * Em empate, fica a hora que apareceu primeiro na ordem das seções.
  */
 export function modeOpeningHours(secs: readonly BuSection[]): Map<string, number> {
-  const count = new Map<string, Map<number, number>>();
-  for (const s of secs) {
-    if (Number.isNaN(s.opens)) continue;
-    const h = Math.floor(s.opens / 60);
-    const m = count.get(s.mun) ?? new Map<number, number>();
-    m.set(h, (m.get(h) ?? 0) + 1);
-    count.set(s.mun, m);
-  }
   const out = new Map<string, number>();
-  // sort é estável: em empate, a primeira hora inserida no Map continua na frente.
-  for (const [mun, m] of count) out.set(mun, [...m.entries()].sort((a, b) => b[1] - a[1])[0]![0]);
+  for (const [mun, m] of countOpeningHours(secs, (s) => s.mun)) out.set(mun, modeOf(m));
   return out;
+}
+
+/**
+ * Hora cheia de abertura mais comum entre todas as seções da UF (mesmo critério de empate), ou `undefined`
+ * se nenhuma seção tem horário. Serve só de comparação: não é um horário oficial e não muda o corte de nenhum município.
+ */
+export function stateOpeningHour(secs: readonly BuSection[]): number | undefined {
+  const m = countOpeningHours(secs, () => "").get("");
+  return m ? modeOf(m) : undefined;
 }
 
 /**
@@ -82,18 +99,21 @@ export const isAfterCutoff = (delay: number): boolean => delay > CUTOFF_MIN;
 
 export const emptyOvertimeGroup = (): OvertimeGroup => ({ sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0 });
 
-export type OvertimeTotals = Required<Pick<OvertimeFile, "total" | "thresholds" | "byState" | "byMunicipality">>;
+export type OvertimeTotals = Required<Pick<OvertimeFile, "total" | "thresholds" | "byState" | "byMunicipality" | "openingHours">>;
 
 export const emptyOvertimeTotals = (): OvertimeTotals => ({
   total: { after: emptyOvertimeGroup(), upTo: emptyOvertimeGroup(), noTime: 0 },
   thresholds: THRESHOLDS.map((minutes) => ({ minutes, sections: 0 })),
   byState: {},
   byMunicipality: {},
+  openingHours: { byState: {}, divergent: {} },
 });
 
 /**
  * Soma as seções de uma UF em `acc`: total, por UF, distribuição de atrasos e, para as seções depois do
- * corte, por município (`ibgeOf` devolve o código IBGE a partir do código TSE do município).
+ * corte, por município (`ibgeOf` devolve o código IBGE a partir do código TSE do município). Registra também
+ * a hora de abertura mais comum da UF e os municípios em que a hora mais comum é outra (`openingHours`),
+ * para que essa divergência apareça na validação e no painel.
  */
 export function addOvertimeSections(
   acc: OvertimeTotals,
@@ -102,6 +122,14 @@ export function addOvertimeSections(
   ibgeOf: (mun: string) => string | undefined,
 ): void {
   const opening = modeOpeningHours(secs);
+  const stateHour = stateOpeningHour(secs);
+  if (stateHour !== undefined) {
+    acc.openingHours.byState[uf] = stateHour;
+    for (const [mun, hour] of opening) {
+      const ibge = hour !== stateHour ? ibgeOf(mun) : undefined;
+      if (ibge) acc.openingHours.divergent[ibge] = hour;
+    }
+  }
   const g = (acc.byState[uf] ??= { after: emptyOvertimeGroup(), upTo: emptyOvertimeGroup() });
   for (const s of secs) {
     const delay = closingDelay(s.closes, opening.get(s.mun));

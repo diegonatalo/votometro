@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +29,25 @@ describe("download (cache dos BUs)", () => {
     await writeFile(dest, EMPTY_ZIP);
     await download("https://x/ac.zip", dest);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("zip em cache vencido (mais velho que o prazo) é baixado de novo", async () => {
+    const dest = path.join(dir, "ac.zip");
+    await writeFile(dest, EMPTY_ZIP);
+    const old = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await utimes(dest, old, old);
+    fetchMock.mockResolvedValue(new Response(EMPTY_ZIP, { status: 200 }));
+    await download("https://x/ac.zip", dest, 7 * 24 * 60 * 60 * 1000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(Date.now() - (await stat(dest)).mtimeMs).toBeLessThan(60_000);
+  });
+
+  it("prazo 0 ignora o zip em cache", async () => {
+    const dest = path.join(dir, "ac.zip");
+    await writeFile(dest, EMPTY_ZIP);
+    fetchMock.mockResolvedValue(new Response(EMPTY_ZIP, { status: 200 }));
+    await download("https://x/ac.zip", dest, 0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("zip truncado no cache é baixado de novo", async () => {

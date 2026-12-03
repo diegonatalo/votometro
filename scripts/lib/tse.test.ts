@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdir, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearRecordedSources, recordedSources, sha256 } from "@/scripts/lib/sources";
 import { getJson, isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
 
 const raw = {
@@ -162,5 +164,50 @@ describe("getJson", () => {
   it("devolve o JSON quando a resposta é válida", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"ok":1}', { status: 200 })));
     await expect(getJson("x/z.json", { cache: false })).resolves.toEqual({ ok: 1 });
+  });
+
+  describe("cache em disco", () => {
+    // Arquivo de cache próprio do teste em .cache/tse (fora do git), apagado no fim.
+    const rel = `vitest/cache-${process.pid}.json`;
+    const cacheFile = `.cache/tse/${rel.replace(/\//g, "_")}`;
+    const DAY = 24 * 60 * 60 * 1000;
+    beforeEach(async () => {
+      clearRecordedSources();
+      await mkdir(".cache/tse", { recursive: true });
+    });
+    afterEach(async () => {
+      clearRecordedSources();
+      await rm(cacheFile, { force: true });
+    });
+
+    it("usa o cache dentro do prazo e registra o SHA-256 dos bytes lidos", async () => {
+      const fetchMock = vi.fn(async () => new Response('{"v":"rede"}', { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(getJson(rel, { maxAgeMs: DAY })).resolves.toEqual({ v: "rede" });
+      await expect(getJson(rel, { maxAgeMs: DAY })).resolves.toEqual({ v: "rede" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(recordedSources()).toEqual([
+        { kind: "tse-resultados", url: `https://resultados.tse.jus.br/oficial/ele2026/${rel}`, sha256: sha256('{"v":"rede"}'), bytes: 12 },
+      ]);
+    });
+
+    it("cache vencido é baixado de novo, e o hash registrado é o do arquivo novo", async () => {
+      await writeFile(cacheFile, '{"v":"velho"}');
+      const old = new Date(Date.now() - 2 * DAY);
+      await utimes(cacheFile, old, old);
+      vi.stubGlobal("fetch", vi.fn(async () => new Response('{"v":"novo"}', { status: 200 })));
+      await expect(getJson(rel, { maxAgeMs: DAY })).resolves.toEqual({ v: "novo" });
+      expect(recordedSources()[0]?.sha256).toBe(sha256('{"v":"novo"}'));
+      expect(Date.now() - (await stat(cacheFile)).mtimeMs).toBeLessThan(DAY);
+    });
+
+    it("prazo 0 ignora o cache", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response('{"v":1}', { status: 200 })));
+      await getJson(rel, { maxAgeMs: DAY });
+      const fetchMock = vi.fn(async () => new Response('{"v":2}', { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(getJson(rel, { maxAgeMs: 0 })).resolves.toEqual({ v: 2 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
