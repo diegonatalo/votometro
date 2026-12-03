@@ -67,7 +67,7 @@ export const Hero = ({ data }: { data: NationalFile }) => {
     .sort((a, b) => b.votes - a.votes);
 
   return (
-    <section id="resultado" aria-labelledby="h-resultado" className="pt-8 sm:pt-12">
+    <section id="resultado" aria-label="Presidente, 2º turno" className="pt-8 sm:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-5 border-b-2 border-ink pb-6">
         <div className="flex flex-col gap-3.5">
           <p className="font-data flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs uppercase tracking-[0.1em] text-ink-2 sm:text-[0.8rem]">
@@ -78,7 +78,7 @@ export const Hero = ({ data }: { data: NationalFile }) => {
             <span aria-hidden="true">·</span>
             <span>25 de outubro de 2026</span>
           </p>
-          <h1 id="h-resultado" className="font-display text-6xl leading-[0.95] tracking-[-0.04em] sm:text-8xl">
+          <h1 className="font-display text-6xl leading-[0.95] tracking-[-0.04em] sm:text-8xl">
             Presidente, <em className="text-ink-3">2º turno</em>
           </h1>
         </div>

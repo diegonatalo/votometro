@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { fmtInt, fmtPct, normalize } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
 import type { Municipality, Tally } from "@/types";
@@ -39,6 +39,8 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
   const t = entity.tally;
   const p = validPct(t);
   const m = voteMargin(t);
+  const sortId = useId();
+  const filterId = useId();
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<"name" | "margin" | "votes">("name");
 
@@ -112,9 +114,9 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
         <div className="mt-4 flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-2">
             <h4 className="section-eyebrow">Municípios {municipalities ? `(${fmtInt(municipalities.length)})` : ""}</h4>
-            <label className="sr-only" htmlFor="ord-mun">Ordenar municípios</label>
+            <label className="sr-only" htmlFor={sortId}>Ordenar municípios</label>
             <select
-              id="ord-mun"
+              id={sortId}
               value={sort}
               onChange={(e) => setSort(e.target.value as typeof sort)}
               className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs"
@@ -124,9 +126,9 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
               <option value="votes">Mais votos válidos</option>
             </select>
           </div>
-          <label className="sr-only" htmlFor="filtro-mun">Filtrar municípios</label>
+          <label className="sr-only" htmlFor={filterId}>Filtrar municípios</label>
           <input
-            id="filtro-mun"
+            id={filterId}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filtrar municípios…"

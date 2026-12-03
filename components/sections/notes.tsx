@@ -4,8 +4,8 @@ import { SourceNote } from "@/components/source-note";
 
 export const Notes = ({ data }: { data: NationalFile }) => {
   return (
-    <section id="notas" aria-labelledby="h-notas" className="pt-20 sm:pt-28">
-      <SectionTitle id="h-notas" n="06" em="entre fontes">Notas e diferenças</SectionTitle>
+    <section id="notas" aria-label="Notas e diferenças entre fontes" className="pt-20 sm:pt-28">
+      <SectionTitle n="06" em="entre fontes">Notas e diferenças</SectionTitle>
       <ul className="mt-6 grid gap-x-12 md:grid-cols-2">
         {data.notes.map((n) => (
           <li key={n.id} className="border-b border-line">

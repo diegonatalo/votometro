@@ -15,8 +15,8 @@ export const Regions = ({ states, meta }: { states: State[]; meta: SourceMeta })
   const dfWinner = winner(states.find((e) => e.uf === "DF") ?? states[0]!);
 
   return (
-    <section id="regioes" aria-labelledby="h-regioes" className="pt-20 sm:pt-28">
-      <SectionTitle id="h-regioes" n="02" em="em cada região">Quem ficou na frente</SectionTitle>
+    <section id="regioes" aria-label="Quem ficou na frente em cada região" className="pt-20 sm:pt-28">
+      <SectionTitle n="02" em="em cada região">Quem ficou na frente</SectionTitle>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-2">
         Entre as 27 unidades da federação (26 estados e o Distrito Federal), Lula ficou à frente em <strong className="text-lula">{wins.lula}</strong> e Flávio Bolsonaro em{" "}
         <strong className="text-flavio">{wins.flavio}</strong>
