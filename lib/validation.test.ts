@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { loadNational, loadOvertime, loadStates } from "@/lib/data";
 import { EXPECTED, UFS } from "@/lib/meta";
-import { validateAll, validateMunicipalityIndex, validateOvertime } from "@/lib/validation";
-import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, State, StatesFile, Tally } from "@/types";
+import { validateAll, validateMunicipalityIndex, validateOvertime, validateSources } from "@/lib/validation";
+import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, SourceFile, SourcesFile, State, StatesFile, Tally } from "@/types";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -224,6 +224,35 @@ describe("validateOvertime", () => {
     const checks = validateOvertime(f.overtime, f.nationalFile, f.statesFile, f.munisFile);
     expect(checks.filter((c) => c.level === "error")).toEqual([]);
     expect(checks.some((c) => c.level === "info" && c.text.includes("sem horário"))).toBe(true);
+  });
+});
+
+describe("validateSources", () => {
+  const hash = "a".repeat(64);
+  const file = (over: Partial<SourceFile> = {}): SourceFile => ({ kind: "tse-resultados", url: "https://r/br.json", sha256: hash, bytes: 10, ...over });
+  const errorsOf = (s: SourcesFile | null) => validateSources(s).filter((c) => c.level === "error");
+
+  it("aceita um registro com hashes válidos e ao menos um arquivo de resultados", () => {
+    const checks = validateSources({ generatedAt: "agora", files: [file(), file({ kind: "tse-boletim-de-urna", url: "https://bu/ac.zip" })] });
+    expect(checks).toEqual([{ level: "ok", text: expect.stringContaining("2 arquivos com SHA-256") }]);
+  });
+
+  it("sem sources.json só avisa (dados gerados antes do registro)", () => {
+    expect(validateSources(null)).toEqual([{ level: "info", text: expect.stringContaining("sources.json ausente") }]);
+  });
+
+  it("recusa hash fora do formato, tamanho zero, URL sem https, tipo desconhecido e URL repetida", () => {
+    expect(errorsOf({ generatedAt: "x", files: [file({ sha256: "abc" })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ sha256: hash.toUpperCase() })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ bytes: 0 })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ url: "http://r/br.json" })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ kind: "outro" as SourceFile["kind"] })] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file(), file()] })).toHaveLength(1);
+  });
+
+  it("recusa um registro sem nenhum arquivo de resultados do TSE", () => {
+    expect(errorsOf({ generatedAt: "x", files: [] })).toHaveLength(1);
+    expect(errorsOf({ generatedAt: "x", files: [file({ kind: "ibge-malha" })] })).toHaveLength(1);
   });
 });
 

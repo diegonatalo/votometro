@@ -1,8 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { validateAll, validateMunicipalityIndex, type Check } from "@/lib/validation";
-import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, StatesFile } from "@/types";
+import { validateAll, validateMunicipalityIndex, validateSources, type Check } from "@/lib/validation";
+import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, SourcesFile, StatesFile } from "@/types";
 
 const read = async <T>(f: string): Promise<T> => JSON.parse(await readFile(`public/data/${f}`, "utf8")) as T;
+/** Arquivo opcional: `null` só quando ele não existe; JSON quebrado continua sendo erro. */
+const readOptional = <T>(f: string): Promise<T | null> =>
+  read<T>(f).catch((e: unknown) => {
+    if ((e as { code?: string }).code === "ENOENT") return null;
+    throw e;
+  });
 
 /** Imprime as conferências e diz se todas passaram. */
 export function reportChecks(checks: Check[]): boolean {
@@ -16,14 +22,15 @@ export function reportChecks(checks: Check[]): boolean {
 }
 
 export async function runValidation(): Promise<boolean> {
-  const [national, states, munis, index, overtime] = await Promise.all([
+  const [national, states, munis, index, overtime, sources] = await Promise.all([
     read<NationalFile>("national.json"),
     read<StatesFile>("states.json"),
     read<MunicipalitiesFile>("municipios.json"),
     read<MunicipalityIndexFile>("municipios-index.json"),
     read<OvertimeFile>("overtime.json"),
+    readOptional<SourcesFile>("sources.json"),
   ]);
-  return reportChecks([...validateAll(national, states, munis, overtime), validateMunicipalityIndex(index, munis)]);
+  return reportChecks([...validateAll(national, states, munis, overtime), validateMunicipalityIndex(index, munis), ...validateSources(sources)]);
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("scripts/validate.ts")) {

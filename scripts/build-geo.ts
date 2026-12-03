@@ -4,13 +4,20 @@ import { feature, quantize } from "topojson-client";
 import { topology } from "topojson-server";
 import { presimplify, quantile, simplify } from "topojson-simplify";
 import { UFS } from "@/lib/meta";
+import { recordSource } from "./lib/sources";
 
 const IBGE = "https://servicodados.ibge.gov.br/api/v3/malhas";
 
 async function fetchTopo(q: string): Promise<Topology> {
   for (let i = 0; i < 4; i++) {
-    const res = await fetch(`${IBGE}/${q}`);
-    if (res.ok) return (await res.json()) as Topology;
+    const url = `${IBGE}/${q}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const body = Buffer.from(await res.arrayBuffer());
+      const topo = JSON.parse(body.toString("utf8")) as Topology;
+      recordSource("ibge-malha", url, body);
+      return topo;
+    }
     await new Promise((r) => setTimeout(r, 800 * 2 ** i));
   }
   throw new Error(`Falha ao baixar malha IBGE: ${q}`);

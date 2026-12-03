@@ -133,6 +133,15 @@ export type OvertimeFile = {
   byMunicipality?: Record<string, [number, number, number, number]>;
 };
 
+/** De onde veio um arquivo baixado na ingestão. */
+export type SourceKind = "tse-resultados" | "tse-catalogo" | "tse-boletim-de-urna" | "tse-foto" | "ibge-malha";
+
+/** Arquivo baixado na ingestão, com o SHA-256 dos bytes usados para gerar os dados. */
+export type SourceFile = { kind: SourceKind; url: string; sha256: string; bytes: number };
+
+/** `sources.json`: os arquivos de origem dos dados publicados, para conferir e reproduzir a ingestão. */
+export type SourcesFile = { generatedAt: string; files: SourceFile[] };
+
 export function tallyFromTuple(t: MunicipalityTuple): Municipality {
   return {
     ibge: t[0], name: t[1], uf: t[2], lula: t[3], flavio: t[4], blank: t[5], nullVotes: t[6],

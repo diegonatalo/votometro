@@ -2,7 +2,7 @@ import { BU_PUBLISHED, EXPECTED, UFS } from "./meta";
 import { indexMatches } from "./municipality-index";
 import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
-import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, OvertimeGroup, StatesFile, Tally } from "@/types";
+import type { MunicipalitiesFile, MunicipalityIndexFile, NationalFile, OvertimeFile, OvertimeGroup, SourceKind, SourcesFile, StatesFile, Tally } from "@/types";
 
 export type Check = {
   level: "ok" | "error" | "info";
@@ -183,4 +183,33 @@ export function validateMunicipalityIndex(index: MunicipalityIndexFile, munis: M
   return indexMatches(index, munis)
     ? { level: "ok", text: `Índice da busca = municipios.json (${n(index.rows.length)} municípios)` }
     : { level: "error", text: "municipios-index.json diverge de municipios.json (rode pnpm build-data)" };
+}
+
+const SOURCE_KINDS: readonly SourceKind[] = ["tse-resultados", "tse-catalogo", "tse-boletim-de-urna", "tse-foto", "ibge-malha"];
+const isSha256 = (s: unknown) => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
+
+/**
+ * Confere o registro dos arquivos de origem (`sources.json`): cada arquivo com tipo conhecido, URL https única,
+ * SHA-256 em hexadecimal e tamanho positivo, e ao menos um arquivo de resultados do TSE.
+ * Sem o arquivo (`null`, dados gerados antes do registro existir) só avisa.
+ */
+export function validateSources(sources: SourcesFile | null): Check[] {
+  const tag = "Arquivos de origem";
+  if (sources === null) {
+    return [{ level: "info", text: `${tag}: sources.json ausente (os dados foram gerados antes do registro; entra na próxima ingestão)` }];
+  }
+  const files = Array.isArray(sources.files) ? sources.files : [];
+  const bad = files.filter(
+    (f) => !SOURCE_KINDS.includes(f.kind) || typeof f.url !== "string" || !f.url.startsWith("https://") || !isSha256(f.sha256) || !Number.isInteger(f.bytes) || f.bytes <= 0,
+  ).length;
+  const dup = files.length - new Set(files.map((f) => f.url)).size;
+  const results = files.filter((f) => f.kind === "tse-resultados").length;
+  const out: Check[] = [];
+  const check = (cond: boolean, ok: string, err: string) => out.push(cond ? { level: "ok", text: ok } : { level: "error", text: err });
+  check(
+    bad === 0 && dup === 0 && results > 0,
+    `${tag}: ${n(files.length)} arquivos com SHA-256 (${n(results)} de resultados do TSE)`,
+    `${tag}: ${bad} registro(s) inválido(s), ${dup} URL(s) repetida(s), ${results} arquivo(s) de resultados do TSE`,
+  );
+  return out;
 }

@@ -16,11 +16,12 @@ import path from "node:path";
 import readline from "node:readline";
 import { Open } from "unzipper";
 import { addOvertimeSections, CUTOFF_MIN, emptyOvertimeTotals, type BuSection } from "@/lib/overtime-cutoff";
-import { validateOvertime } from "@/lib/validation";
-import type { MunicipalitiesFile, NationalFile, OvertimeFile, StatesFile } from "@/types";
+import { validateOvertime, validateSources } from "@/lib/validation";
+import type { MunicipalitiesFile, NationalFile, OvertimeFile, SourcesFile, StatesFile } from "@/types";
 import {
   addBuRow, assertBuMissingIsExpected, overtimeOutFile, parseBuHeader, parseCkanPackage, pickBuResources, PUBLISHED_OVERTIME, type BuHeader,
 } from "./lib/bu";
+import { cacheMaxAgeMs, isCacheFresh, mergeSources, recordedSources, recordSource, recordSourceHash, sha256File } from "./lib/sources";
 import { ELE_T2, getJson } from "./lib/tse";
 
 const CKAN = "https://dadosabertos.tse.jus.br/api/3/action/package_show?id=resultados-2026-boletim-de-urna";
@@ -52,13 +53,16 @@ async function isReadableZip(file: string): Promise<boolean> {
 }
 
 /**
- * Baixa o zip para o cache. O cache só vale se o zip abrir; um zip truncado é apagado e baixado de novo.
- * O download vai para um temporário, é conferido (tamanho e leitura) e só então troca o definitivo.
+ * Baixa o zip para o cache. O cache só vale se o zip abrir e não tiver vencido (`maxAgeMs`, de `--cache-dias`);
+ * um zip truncado ou vencido é apagado e baixado de novo. O download vai para um temporário, é conferido
+ * (tamanho e leitura) e só então troca o definitivo.
  */
-export async function download(url: string, dest: string): Promise<void> {
+export async function download(url: string, dest: string, maxAgeMs: number = cacheMaxAgeMs()): Promise<void> {
   try {
-    if ((await stat(dest)).size > 0 && (await isReadableZip(dest))) return;
-    console.warn(`  cache inválido em ${dest}: baixando de novo`);
+    const info = await stat(dest);
+    const fresh = isCacheFresh(info.mtimeMs, maxAgeMs);
+    if (fresh && info.size > 0 && (await isReadableZip(dest))) return;
+    console.warn(`  cache ${fresh ? "inválido" : "vencido"} em ${dest}: baixando de novo`);
     await rm(dest, { force: true });
   } catch { /* sem cache: baixar */ }
   await mkdir(path.dirname(dest), { recursive: true });
@@ -86,17 +90,29 @@ function arg(name: string): string | undefined {
 async function fetchCkan(): Promise<ReturnType<typeof parseCkanPackage>> {
   const res = await fetch(CKAN);
   if (!res.ok) throw new Error(`HTTP ${res.status} no catálogo do TSE (${CKAN})`);
-  return parseCkanPackage(await res.json());
+  const body = Buffer.from(await res.arrayBuffer());
+  let json: unknown;
+  try {
+    json = JSON.parse(body.toString("utf8"));
+  } catch {
+    throw new Error(`O catálogo do TSE não respondeu JSON (${CKAN})`);
+  }
+  recordSource("tse-catalogo", CKAN, body);
+  return parseCkanPackage(json);
 }
 
-/** `overtime.json` publicado hoje, ou `null` se não existir ou não for legível. */
-async function readPublished(): Promise<OvertimeFile | null> {
+const PUBLISHED_SOURCES = "public/data/sources.json";
+
+/** JSON publicado hoje, ou `null` se não existir ou não for legível. */
+async function readJsonOrNull<T>(file: string): Promise<T | null> {
   try {
-    return JSON.parse(await readFile(PUBLISHED_OVERTIME, "utf8")) as OvertimeFile;
+    return JSON.parse(await readFile(file, "utf8")) as T;
   } catch {
     return null;
   }
 }
+
+const readPublished = () => readJsonOrNull<OvertimeFile>(PUBLISHED_OVERTIME);
 
 /** Monta o overtime.json em memória; quem chama valida antes de gravar. */
 export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> {
@@ -133,6 +149,7 @@ export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> 
     const zip = path.join(".cache", "bu", path.basename(new URL(f.url).pathname));
     console.log(`BU ${uf}: baixando/lendo…`);
     await download(f.url, zip);
+    recordSourceHash("tse-boletim-de-urna", f.url, await sha256File(zip));
     const secs = await readSections(zip);
     ref = ref || (f.name.match(/\d{2}\.\d{2}\.\d{4}/)?.[0] ?? "");
     addOvertimeSections(acc, uf, secs, (mun) => ibgeOf.get(`${uf}|${mun.replace(/^0+/, "")}`));
@@ -160,8 +177,15 @@ async function main(): Promise<void> {
     read<StatesFile>("states.json"),
     read<MunicipalitiesFile>("municipios.json"),
   ]);
+  // Publicando o painel, o registro de origens troca o catálogo e os BUs pelos desta execução. Sem um
+  // registro anterior (completo, do build-data), não grava um parcial: os outros arquivos ficariam sem hash.
+  const published = path.resolve(outFile) === path.resolve(PUBLISHED_OVERTIME);
+  const previousSources = published ? await readJsonOrNull<SourcesFile>(PUBLISHED_SOURCES) : null;
+  const sources = previousSources
+    ? mergeSources(previousSources, recordedSources(), ["tse-catalogo", "tse-boletim-de-urna"], out.meta.generatedAt)
+    : null;
   if (!partial) {
-    const errors = validateOvertime(out, national, states, munis).filter((c) => c.level === "error");
+    const errors = [...validateOvertime(out, national, states, munis), ...(sources ? validateSources(sources) : [])].filter((c) => c.level === "error");
     if (errors.length > 0) {
       for (const e of errors) console.error(`[ ERRO ] ${e.text}`);
       throw new Error(`Validação do overtime falhou (${errors.length}); ${outFile} não foi alterado.`);
@@ -171,6 +195,13 @@ async function main(): Promise<void> {
   await writeFile(`${outFile}.tmp`, JSON.stringify(out));
   await rename(`${outFile}.tmp`, outFile);
   console.log(`Escrito: ${outFile}`);
+  if (sources) {
+    await writeFile(`${PUBLISHED_SOURCES}.tmp`, JSON.stringify(sources));
+    await rename(`${PUBLISHED_SOURCES}.tmp`, PUBLISHED_SOURCES);
+    console.log(`Escrito: ${PUBLISHED_SOURCES} (${sources.files.length} arquivos de origem)`);
+  } else if (published) {
+    console.warn(`${PUBLISHED_SOURCES} não existe: rode pnpm build-data para registrar os hashes de todos os arquivos de origem.`);
+  }
 }
 
 if (process.argv[1]?.replace(/\\/g, "/").endsWith("scripts/build-overtime.ts")) {

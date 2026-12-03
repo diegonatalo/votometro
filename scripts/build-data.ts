@@ -1,8 +1,9 @@
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { UFS } from "@/lib/meta";
 import { toMunicipalityIndex } from "@/lib/municipality-index";
-import { validateAll, validateMunicipalityIndex } from "@/lib/validation";
+import { validateAll, validateMunicipalityIndex, validateSources } from "@/lib/validation";
 import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
+import { recordedSources, recordSource, toSourcesFile } from "./lib/sources";
 import { ELE_T1, ELE_T2, getJson, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
 import { buildGeo } from "./build-geo";
 import { buildOvertime } from "./build-overtime";
@@ -23,15 +24,25 @@ const PHOTO_DIR = "public/img/candidatos";
 
 /**
  * Baixa a foto em memória se ela ainda não existe em public/ e a guarda em `pending`; ela só é gravada junto com os
- * dados, depois da validação. Devolve o caminho público.
+ * dados, depois da validação. O hash registrado é o da foto usada (a que já estava em public/ ou a baixada).
+ * Devolve o caminho público.
  */
 async function fetchPhoto(sq: string, pending: Map<string, Buffer>): Promise<string> {
   const dest = `${PHOTO_DIR}/${sq}.jpeg`;
   const url = `/img/candidatos/${sq}.jpeg`;
-  try { if ((await stat(dest)).size > 0) return url; } catch { /* baixar */ }
-  const res = await fetch(`${PHOTO_BASE}/${sq}.jpeg`);
+  const source = `${PHOTO_BASE}/${sq}.jpeg`;
+  try {
+    const existing = await readFile(dest);
+    if (existing.length > 0) {
+      recordSource("tse-foto", source, existing);
+      return url;
+    }
+  } catch { /* baixar */ }
+  const res = await fetch(source);
   if (!res.ok) throw new Error(`Foto ${sq}: HTTP ${res.status}`);
-  pending.set(dest, Buffer.from(await res.arrayBuffer()));
+  const bytes = Buffer.from(await res.arrayBuffer());
+  recordSource("tse-foto", source, bytes);
+  pending.set(dest, bytes);
   return url;
 }
 
@@ -126,10 +137,16 @@ async function main() {
 
   const index = toMunicipalityIndex(munis);
   const overtime = await buildOvertime(generatedAt);
+  // Os arquivos de origem (TSE e IBGE) com o SHA-256 dos bytes usados, para conferir e reproduzir a ingestão.
+  const sources = toSourcesFile(recordedSources(), generatedAt);
 
   // Valida tudo em memória: se algo não fechar, public/data e as fotos ficam como estavam.
   console.log("\nValidação dos totais:");
-  const ok = reportChecks([...validateAll(national, states, munis, overtime), validateMunicipalityIndex(index, munis)]);
+  const ok = reportChecks([
+    ...validateAll(national, states, munis, overtime),
+    validateMunicipalityIndex(index, munis),
+    ...validateSources(sources),
+  ]);
   if (!ok) {
     console.error("Nada foi gravado em public/data nem em public/img.");
     process.exit(1);
@@ -142,6 +159,7 @@ async function main() {
   files.set(`${OUT}/municipios-index.json`, JSON.stringify(index));
   for (const u of UFS) files.set(`${OUT}/municipios-${u.uf}.json`, JSON.stringify({ meta: meta2, rows: rows.filter((r) => r[2] === u.uf) } satisfies MunicipalitiesFile));
   files.set(`${OUT}/overtime.json`, JSON.stringify(overtime));
+  files.set(`${OUT}/sources.json`, JSON.stringify(sources));
   await writeAll(files);
   console.log(`Escritos: ${files.size} arquivos em ${OUT} (${rows.length} municípios)`);
 }
