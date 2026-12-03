@@ -69,7 +69,8 @@ export async function buildGeo(): Promise<{ ids: Set<string>; files: Map<string,
   let total = 0;
   for (const u of UFS) {
     const fc: FeatureCollection<Geometry, { id: string; uf: string }> = { type: "FeatureCollection", features: muniFc.features.filter((f) => f.properties.uf === u.uf) };
-    const t = topology({ municipalities: fc }, 1e5) as Topology;
+    // The map reads this object by name (lib/map-geo.ts, buildMuniShapes).
+    const t = topology({ municipios: fc }, 1e5) as Topology;
     const out = JSON.stringify(t);
     total += out.length;
     files.set(`public/data/geo/municipios-${u.uf}.topo.json`, out);
