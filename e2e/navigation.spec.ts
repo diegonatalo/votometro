@@ -50,3 +50,18 @@ test("a 404 avisa e leva de volta ao app", async ({ page }) => {
   await page.getByRole("link", { name: "Voltar ao resultado" }).click();
   await expect(page).toHaveURL(/\/app$/);
 });
+
+// Com cacheComponents a landing fica montada e escondida: o #conteudo e as âncoras se repetem no DOM.
+test("o skip link e o menu de seções vão para a tela visível depois de navegar", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Abrir o app" }).first().click();
+  await expect(title(page, /Presidente, 2º turno/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Pular para o conteúdo" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  await page.getByRole("navigation", { name: "Seções" }).getByRole("link", { name: "Estados" }).click();
+  await expect(page).toHaveURL(/\/app#tabela$/);
+  await expect(page.getByRole("region", { name: "Todos os estados" })).toBeInViewport();
+});

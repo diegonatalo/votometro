@@ -4,6 +4,7 @@ import { displayName } from "@/components/candidate";
 import { Wordmark } from "@/components/logo";
 import { StaticMap } from "@/components/map/static-map";
 import { SiteFooter } from "@/components/site-footer";
+import { InPageLink } from "@/components/skip-link";
 import { SplitBar } from "@/components/split-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { loadMunicipalities, loadStates } from "@/lib/data";
@@ -90,9 +91,9 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
             <Wordmark className="text-2xl sm:text-[1.75rem]" />
           </Link>
           <nav aria-label="Seções" className="hidden gap-1 text-[0.95rem] text-ink-2 md:flex">
-            <a href="#como-funciona" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">Como funciona</a>
-            <a href="#recursos" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">O que tem</a>
-            <a href="#faq" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">Perguntas</a>
+            <InPageLink href="#como-funciona" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">Como funciona</InPageLink>
+            <InPageLink href="#recursos" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">O que tem</InPageLink>
+            <InPageLink href="#faq" className="rounded-full px-3 py-2 hover:bg-surface-2 hover:text-ink">Perguntas</InPageLink>
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
             <ThemeToggle />
@@ -103,21 +104,21 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
       </header>
 
       <main id="conteudo" className="flex flex-1 flex-col">
-        <section className={`${SECTION} grid items-center gap-12 pt-10 pb-14 sm:pt-16 lg:grid-cols-2`} aria-labelledby="titulo">
+        <section className={`${SECTION} grid items-center gap-12 pt-10 pb-14 sm:pt-16 lg:grid-cols-2`} aria-label={`${HERO.title} ${HERO.titleEm}`}>
           <div className="flex flex-col gap-6 sm:gap-7">
             <p className="font-data flex items-center gap-2.5 text-xs uppercase tracking-[0.12em] text-ink-2 sm:text-[0.8rem]">
               <span className="led h-2.5 w-2.5" aria-hidden="true" />
               {HERO.kicker} · {fmtPct(counted, 0)} apurado
             </p>
-            <h1 id="titulo" className="font-display text-5xl leading-[0.98] tracking-[-0.035em] text-balance sm:text-7xl lg:text-[5.5rem]">
+            <h1 className="font-display text-5xl leading-[0.98] tracking-[-0.035em] text-balance sm:text-7xl lg:text-[5.5rem]">
               {HERO.title} <em className="text-ink-2">{HERO.titleEm}</em>
             </h1>
             <p className="max-w-xl text-lg leading-relaxed text-pretty text-ink-2 sm:text-[1.2rem]">{HERO.subtitle}</p>
             <div className="flex flex-wrap items-center gap-3">
               <OpenApp className="px-7 py-4 text-[1.05rem] max-sm:w-full" />
-              <a href="#como-funciona" className="rounded-full border border-line bg-surface px-6 py-[0.95rem] text-[1.05rem] font-semibold hover:bg-surface-2 max-sm:hidden">
+              <InPageLink href="#como-funciona" className="rounded-full border border-line bg-surface px-6 py-[0.95rem] text-[1.05rem] font-semibold hover:bg-surface-2 max-sm:hidden">
                 Como funciona
-              </a>
+              </InPageLink>
             </div>
           </div>
           <ResultPreview data={data} />
@@ -134,9 +135,9 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
           </dl>
         </section>
 
-        <section id="como-funciona" className={`${SECTION} pt-20 sm:pt-28`} aria-labelledby="titulo-como">
+        <section id="como-funciona" className={`${SECTION} pt-20 sm:pt-28`} aria-label={HOW.title}>
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <h2 id="titulo-como" className={H2}>{HOW.title}</h2>
+            <h2 className={H2}>{HOW.title}</h2>
             <p className="max-w-md text-lg leading-relaxed text-ink-2">{HOW.intro}</p>
           </div>
           <ol className="mt-10 grid border-t border-line md:grid-cols-3">
@@ -150,8 +151,8 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
           </ol>
         </section>
 
-        <section id="recursos" className={`${SECTION} pt-20 sm:pt-28`} aria-labelledby="titulo-recursos">
-          <h2 id="titulo-recursos" className={H2}>
+        <section id="recursos" className={`${SECTION} pt-20 sm:pt-28`} aria-label="O que tem lá dentro">
+          <h2 className={H2}>
             O que tem <em className="text-ink-2">lá dentro</em>
           </h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -165,8 +166,8 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
           </ul>
         </section>
 
-        <section className={`${SECTION} pt-20 sm:pt-28`} aria-labelledby="titulo-previa">
-          <h2 id="titulo-previa" className={H2}>
+        <section className={`${SECTION} pt-20 sm:pt-28`} aria-label={`${PREVIEW.title} ${PREVIEW.em}`}>
+          <h2 className={H2}>
             {PREVIEW.title} <em className="text-ink-2">{PREVIEW.em}</em>
           </h2>
           <div className="mt-8 overflow-hidden rounded-[1.75rem] border border-line bg-surface-2 px-2 pt-2 sm:px-3.5 sm:pt-3.5">
@@ -186,8 +187,8 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
           </p>
         </section>
 
-        <section id="faq" className={`${SECTION} grid gap-10 pt-20 sm:pt-28 lg:grid-cols-[1fr_2fr]`} aria-labelledby="titulo-faq">
-          <h2 id="titulo-faq" className={H2}>
+        <section id="faq" className={`${SECTION} grid gap-10 pt-20 sm:pt-28 lg:grid-cols-[1fr_2fr]`} aria-label="Perguntas frequentes">
+          <h2 className={H2}>
             Perguntas <em className="text-ink-2">frequentes</em>
           </h2>
           <div className="border-t-2 border-ink">
@@ -203,10 +204,10 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
           </div>
         </section>
 
-        <section className={`${SECTION} py-20 sm:py-28`} aria-labelledby="titulo-cta">
+        <section className={`${SECTION} py-20 sm:py-28`} aria-label={`${FINAL_CTA.title} ${FINAL_CTA.em}`}>
           <div className="relative flex flex-wrap items-center justify-between gap-8 overflow-hidden rounded-[2.25rem] bg-inv px-6 py-10 text-inv-ink sm:px-12 sm:py-16">
             <div className="relative flex max-w-2xl flex-col gap-4">
-              <h2 id="titulo-cta" className="font-display text-4xl leading-none tracking-[-0.03em] text-balance sm:text-6xl">
+              <h2 className="font-display text-4xl leading-none tracking-[-0.03em] text-balance sm:text-6xl">
                 {FINAL_CTA.title} <em>{FINAL_CTA.em}</em>
               </h2>
               <p className="text-lg opacity-80">{fmtInt(municipalities)} municípios, 27 unidades da federação e o exterior.</p>

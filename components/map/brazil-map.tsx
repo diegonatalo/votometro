@@ -13,6 +13,7 @@ import { validPct } from "@/lib/stats";
 import { fromIndexRow } from "@/lib/municipality-index";
 import { tallyFromTuple, type State, type Municipality, type MunicipalitiesFile, type MunicipalityIndexFile, type MunicipalityName, type SourceMeta, type Tally } from "@/types";
 import type { Candidate } from "@/types";
+import { InPageLink } from "@/components/skip-link";
 import { SourceNote } from "@/components/source-note";
 import { Legend, useThemeName } from "./legend";
 import { MapPanel, type PanelEntity } from "./map-panel";
@@ -475,7 +476,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <MunicipalitySearch municipalities={searchList} onWake={() => void loadSearchList()} onPick={selectMuni} />
-        <a href="#tabela" className="ml-auto rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-surface-2">Ver como tabela</a>
+        <InPageLink href="#tabela" className="ml-auto rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-surface-2">Ver como tabela</InPageLink>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

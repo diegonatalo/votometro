@@ -129,8 +129,8 @@ export const RoundCompare = ({ data }: { data: NationalFile }) => {
     .sort((x, y) => y.b - x.b);
 
   return (
-    <section id="turnos" aria-labelledby="h-turnos" className="pt-20 sm:pt-28">
-      <SectionTitle id="h-turnos" n="03" em="no Brasil e no exterior">Do 1º para o 2º turno,</SectionTitle>
+    <section id="turnos" aria-label="Do 1º para o 2º turno, no Brasil e no exterior" className="pt-20 sm:pt-28">
+      <SectionTitle n="03" em="no Brasil e no exterior">Do 1º para o 2º turno,</SectionTitle>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-2">
         No 1º turno (4 de outubro), os percentuais consideram os votos válidos de todos os candidatos ({fmtInt(valid1)} no Brasil); no 2º turno, apenas os dois.
       </p>

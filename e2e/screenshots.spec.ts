@@ -75,7 +75,7 @@ test.describe("README", () => {
     await readmeShot(page, "regioes", "#regioes h2");
     await readmeShot(page, "turnos", "#turnos h2");
     // a Bahia aproximada, com os municípios carregados no painel
-    await page.locator("#mapa").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+    await page.getByRole("region", { name: "Onde cada candidato ficou na frente" }).evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
     await page.locator('[data-uf="BA"]').click();
     await page.getByRole("list", { name: "Lista de municípios" }).getByRole("button").first().waitFor();
     await page.waitForTimeout(1_500);

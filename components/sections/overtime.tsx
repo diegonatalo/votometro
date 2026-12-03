@@ -32,8 +32,8 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
   if (data.status === "unavailable" || !data.total) {
     const copy = unavailableCopy(data);
     return (
-      <section id="17h" aria-labelledby="h-17h" className="pt-20 sm:pt-28">
-        <SectionTitle id="h-17h" n="04" em="do horário regular">Votação além</SectionTitle>
+      <section id="17h" aria-label="Votação além do horário regular" className="pt-20 sm:pt-28">
+        <SectionTitle n="04" em="do horário regular">Votação além</SectionTitle>
         <div className="mt-8 flex flex-wrap items-center gap-8 rounded-[1.75rem] border-[1.5px] border-dashed border-line p-6 sm:p-10" role="status">
           <svg viewBox="0 0 120 120" className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" aria-hidden="true">
             <circle cx="60" cy="60" r="50" fill="var(--surface-2)" />
@@ -64,8 +64,8 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
     .sort((a, b) => b[1].after.sections - a[1].after.sections);
 
   return (
-    <section id="17h" aria-labelledby="h-17h" className="pt-20 sm:pt-28">
-      <SectionTitle id="h-17h" n="04" em="do horário regular">Votação além</SectionTitle>
+    <section id="17h" aria-label="Votação além do horário regular" className="pt-20 sm:pt-28">
+      <SectionTitle n="04" em="do horário regular">Votação além</SectionTitle>
       <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-2">
         Quantos votos vieram das seções que fecharam depois do horário regular, para quem foram e quanto pesam no resultado.
       </p>

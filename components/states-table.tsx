@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { REGIONS } from "@/lib/meta";
 import { fmtInt, fmtPct, normalize } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
@@ -14,6 +14,7 @@ type Props = {
 };
 
 export const StatesTable = ({ states }: Props) => {
+  const searchId = useId();
   const [q, setQ] = useState("");
   const [region, setRegion] = useState<Region | "all">("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
@@ -52,10 +53,10 @@ export const StatesTable = ({ states }: Props) => {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <label className="sr-only" htmlFor="states-search">Buscar estado</label>
+        <label className="sr-only" htmlFor={searchId}>Buscar estado</label>
         <div className="relative">
           <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 fill-none stroke-ink-3 stroke-2 [stroke-linecap:round]" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
-          <input id="states-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar estado…" className="h-11 w-60 rounded-full border border-line bg-surface pr-4 pl-11 text-[0.95rem] placeholder:text-ink-3" />
+          <input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar estado…" className="h-11 w-60 rounded-full border border-line bg-surface pr-4 pl-11 text-[0.95rem] placeholder:text-ink-3" />
         </div>
         <div role="group" aria-label="Filtrar por região" className="flex flex-wrap gap-1">
           {([{ id: "all", name: "Todas" }, ...REGIONS] as { id: Region | "all"; name: string }[]).map((r) => (
