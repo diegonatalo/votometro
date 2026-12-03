@@ -54,7 +54,13 @@ export async function getJson<T>(relPath: string, opts: { cache?: boolean } = {}
         throw err;
       }
       const text = await res.text();
-      const json = JSON.parse(text) as T;
+      let json: T;
+      try {
+        json = JSON.parse(text) as T;
+      } catch {
+        // Resposta 200 que não é JSON (ex.: página HTML de erro) não muda com nova tentativa: falha na hora.
+        throw Object.assign(new Error(`Resposta do TSE não é JSON em ${relPath}: ${JSON.stringify(text.slice(0, 80))}`), { fatal: true });
+      }
       if (useCache) {
         await mkdir(CACHE_DIR, { recursive: true });
         await writeFile(file, text);
