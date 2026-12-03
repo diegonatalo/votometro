@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import type { Topology } from "topojson-specification";
 import { describe, expect, it } from "vitest";
 import { loadStatesTopo } from "@/lib/data";
 import { BASE, buildStateShapes, featuresOf, makeProjection } from "@/lib/map-geo";
@@ -9,6 +11,16 @@ const features = featuresOf(topo, "estados");
 describe("featuresOf", () => {
   it("devolve uma feição para cada UF", () => {
     expect(features.map((f) => f.properties.id).sort()).toEqual(UFS.map((u) => u.uf).sort());
+  });
+});
+
+describe("geometrias dos municípios", () => {
+  it.each(UFS.map((u) => u.uf))("%s tem o objeto que o mapa lê, com municípios da UF", (uf) => {
+    const muniTopo = JSON.parse(readFileSync(`public/data/geo/municipios-${uf}.topo.json`, "utf8")) as Topology;
+    expect(Object.keys(muniTopo.objects)).toEqual(["municipios"]);
+    const munis = featuresOf(muniTopo, "municipios");
+    expect(munis.length).toBeGreaterThan(0);
+    expect(munis.every((f) => f.properties.uf === uf)).toBe(true);
   });
 });
 
