@@ -13,6 +13,9 @@ type Props = {
  * Número com contagem animada ao entrar na tela. O valor real aparece no HTML do servidor e continua na tela
  * quando o número já está visível ao carregar (sem piscar para 0). Só anima o que estava fora da tela, zerando
  * enquanto ainda não aparece. Sem animação com prefers-reduced-motion.
+ *
+ * A animação é só visual (`aria-hidden`): o valor real fica sempre no DOM num `sr-only`, para o leitor de tela e a
+ * busca na página nunca encontrarem "0". Ao imprimir, a contagem pula para o valor final.
  */
 export const CountUp = ({ value, kind = "int", duration = 1100 }: Props) => {
   const [shown, setShown] = useState(value);
@@ -48,11 +51,24 @@ export const CountUp = ({ value, kind = "int", duration = 1100 }: Props) => {
       { threshold: 0.4 },
     );
     io.observe(el);
+    const finish = () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+      setShown(value);
+    };
+    window.addEventListener("beforeprint", finish);
     return () => {
       io.disconnect();
       cancelAnimationFrame(raf);
+      window.removeEventListener("beforeprint", finish);
     };
   }, [value, duration]);
 
-  return <span ref={ref}>{kind === "pct" ? fmtPct(shown) : fmtInt(shown)}</span>;
+  const fmt = kind === "pct" ? fmtPct : fmtInt;
+  return (
+    <span ref={ref}>
+      <span className="sr-only">{fmt(value)}</span>
+      <span aria-hidden="true">{fmt(shown)}</span>
+    </span>
+  );
 };
