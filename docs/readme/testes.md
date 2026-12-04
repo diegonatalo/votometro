@@ -15,4 +15,4 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar e a 404. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
+Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
