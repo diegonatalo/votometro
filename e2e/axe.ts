@@ -12,16 +12,20 @@ type Options = {
   exclude?: string[];
 };
 
-/** Roda o axe na página como está e falha com a lista das violações (regra, impacto, alvo e ajuda). */
+/**
+ * Roda o axe na página como está e falha com a lista das violações: regra, impacto, alvo,
+ * o motivo quando há um só (o contraste medido, por exemplo) e o link de ajuda.
+ */
 export const expectNoA11yViolations = async (page: Page, { exclude = [] }: Options = {}) => {
   const builder = new AxeBuilder({ page }).withTags(TAGS);
   for (const selector of exclude) builder.exclude(selector);
   const { violations } = await builder.analyze();
   const found = violations.flatMap((violation) =>
-    violation.nodes.map(
-      (node) =>
-        `${violation.id} (${violation.impact}) em ${node.target.join(" ")}: ${violation.help} — ${violation.helpUrl}`,
-    ),
+    violation.nodes.map((node) => {
+      const checks = [...node.any, ...node.all, ...node.none];
+      const reason = checks.length === 1 ? ` (${checks[0].message})` : "";
+      return `${violation.id} (${violation.impact}) em ${node.target.join(" ")}: ${violation.help}${reason} — ${violation.helpUrl}`;
+    }),
   );
   expect(found, `violações de acessibilidade em ${page.url()}`).toEqual([]);
 };
