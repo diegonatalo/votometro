@@ -35,7 +35,8 @@ export const Regions = ({ states, meta }: { states: State[]; meta: SourceMeta })
             <li key={r.id} className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5 sm:py-6">
               <div className="min-w-40 flex-[0_1_12rem]">
                 <h3 className="text-xl font-bold sm:text-[1.4rem]">{r.name}</h3>
-                <p className="mt-1.5 flex flex-wrap gap-1" aria-label={`${es.length} UFs: Lula à frente em ${wl}, Flávio em ${wf}`}>
+                <p className="mt-1.5 flex flex-wrap gap-1">
+                  <span className="sr-only">{`${es.length} UFs: Lula à frente em ${wl}, Flávio em ${wf}`}</span>
                   {es.map((e) => {
                     const w = winner(e);
                     return (
