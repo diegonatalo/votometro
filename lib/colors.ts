@@ -12,8 +12,8 @@ export const BIN_LABELS = ["50–55%", "55–60%", "60–70%", "70% ou mais"] as
 
 const BINS: Record<ThemeName, Record<Leader, readonly [string, string, string, string]>> = {
   light: {
-    lula: ["#f4d4cc", "#e9998a", "#d45a42", "#a82a17"],
-    flavio: ["#d5def4", "#9db3e6", "#5577c9", "#1d3c91"],
+    lula: ["#eeb9ac", "#e9998a", "#d45a42", "#a82a17"],
+    flavio: ["#bccaee", "#9db3e6", "#5577c9", "#1d3c91"],
   },
   dark: {
     lula: ["#4a2620", "#7a3627", "#c24e36", "#ff8a70"],

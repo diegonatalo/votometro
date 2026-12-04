@@ -82,3 +82,23 @@ describe("cssVarForPctLula", () => {
     expect(cssVarForPctLula(30.4)).toBe("var(--f3)");
   });
 });
+
+describe("faixas mais fracas no tema claro", () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  const weakest = legendBins("light").filter((b) => b.label === "50–55%").map((b) => b.color);
+
+  it("se distinguem da cor de área sem votos e do fundo", () => {
+    expect(weakest).toHaveLength(2);
+    for (const color of weakest) {
+      expect(contrast(color, NEUTRAL_FILL.light), color).toBeGreaterThan(1.15);
+      expect(contrast(color, "#f6f5f1"), color).toBeGreaterThan(1.4);
+    }
+  });
+});
