@@ -17,6 +17,7 @@ type Options = {
  * o motivo quando há um só (o contraste medido, por exemplo) e o link de ajuda.
  */
 export const expectNoA11yViolations = async (page: Page, { exclude = [] }: Options = {}) => {
+  await settle(page);
   const builder = new AxeBuilder({ page }).withTags(TAGS);
   for (const selector of exclude) builder.exclude(selector);
   const { violations } = await builder.analyze();
@@ -28,4 +29,18 @@ export const expectNoA11yViolations = async (page: Page, { exclude = [] }: Optio
     }),
   );
   expect(found, `violações de acessibilidade em ${page.url()}`).toEqual([]);
+};
+
+/**
+ * Põe a página em repouso antes de medir: o mouse fora dos botões (sem o estado de hover)
+ * e as transições e animações de entrada levadas ao fim, senão o axe mede uma cor no meio
+ * do caminho. Animações infinitas (spinner, pulse, cursor piscando) continuam como estão.
+ */
+const settle = async (page: Page) => {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getTiming().iterations !== Infinity) animation.finish();
+    }
+  });
 };
