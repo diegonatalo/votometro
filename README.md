@@ -105,7 +105,7 @@ Mapa por estado e município, comparação com o 1º turno, voto no exterior e f
 
 <div align="center">
 
-<img src="docs/assets/stack.svg" alt="Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, d3-geo, d3-zoom, d3-scale, d3-interpolate, d3-quadtree, d3-selection, topojson-client, topojson-server, topojson-simplify, next-themes, unzipper, tsx" width="100%" />
+<img src="docs/assets/stack.svg" alt="Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, d3-geo, d3-zoom, d3-scale, d3-interpolate, d3-quadtree, d3-selection, topojson-client, topojson-server, topojson-simplify, unzipper, tsx" width="100%" />
 
 </div>
 
@@ -166,7 +166,7 @@ NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br pnpm build
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado) e componentes com comportamento (busca, tabela, abas, contador e tela de erro).
+Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado), o cache e os hashes das origens (`sources.json`), o índice da busca de municípios e componentes com comportamento (busca, tabela, abas, contador, painel das 17h, skip link e tela de erro).
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
@@ -177,7 +177,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
+Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
 <br />
 
@@ -191,6 +191,7 @@ Eles abrem cada página sem erros no console, seguem o botão da landing até o 
 ├── app/            landing (/), o resultado em /app, layout, favicon, imagem Open Graph, robots e sitemap
 ├── components/     logo, landing, Hero, seções, tabela de estados, abas, tema
 │   └── map/        BrazilMap (SVG + Canvas), mapa estático da landing, legenda, tooltip, painel e busca
+├── hooks/          tema e montagem no navegador
 ├── lib/            formatação, estatísticas, cores, geometria, validação, site
 ├── types/          tipos do domínio e declarações de CSS
 └── e2e/            testes Playwright e geração dos prints
@@ -199,7 +200,7 @@ public/
 ├── data/           JSON gerados (nacional, estados, municípios, 17h, origens com SHA-256) e geo/ com os TopoJSON
 ├── img/            fotos dos candidatos
 └── landing/        prints do app usados na landing
-docs/               banner e capturas de tela deste README
+docs/               fontes, banner e capturas de tela deste README
 ```
 
 <br />
@@ -217,7 +218,7 @@ docs/               banner e capturas de tela deste README
 | **Dados** | Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data`. Nenhum número é digitado à mão. |
 | **Percentuais** | Calculados sobre os votos válidos (sem brancos e nulos), com os dois candidatos no mesmo formato. |
 | **Cor do mapa** | Vermelho para Lula à frente, azul para Flávio Bolsonaro à frente, em 4 faixas pelo percentual do mais votado: 50–55%, 55–60%, 60–70% e 70% ou mais. |
-| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
+| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência, se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
 | **Fonte e horário** | Cada seção mostra “Fonte: TSE”, o arquivo de origem e a data/hora de referência do arquivo. |
 | **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. O fim do horário de cada município é a hora de abertura mais comum das urnas dele mais nove horas; quando essa hora difere da mais comum no estado, o painel avisa e a validação lista os municípios. |
 
@@ -263,7 +264,7 @@ O site é publicado na Vercel. Todas as páginas são geradas no build, a partir
 ### 🧭 Próximos passos
 
 - [x] Publicar o painel “Após as 17h” com os números dos Boletins de Urna do 2º turno.
-- [ ] Testes do índice espacial do mapa (hoje os testes cobrem as estatísticas, a validação e o parser do TSE).
+- [ ] Testes do índice espacial do mapa (hoje os testes cobrem a geometria por estado, não o índice em grade do Canvas).
 - [ ] Medir o desempenho do mapa em celulares reais (os testes foram feitos em navegador headless).
 - [ ] Conferir o preview de compartilhamento no site publicado (WhatsApp, X, LinkedIn).
 - [ ] Atualizar os dados sozinho com um agendamento, em vez de rodar `build-data` à mão.

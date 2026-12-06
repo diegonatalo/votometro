@@ -27,7 +27,6 @@
     "topojson-client",
     "topojson-server",
     "topojson-simplify",
-    "next-themes",
     "unzipper",
     "tsx"
   ],
