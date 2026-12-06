@@ -1,4 +1,4 @@
-### 📚 Sobre os dados
+### Sobre os dados
 
 | Dado | Fonte |
 | --- | --- |

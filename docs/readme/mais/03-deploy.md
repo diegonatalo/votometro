@@ -1,4 +1,4 @@
-### 🌐 Deploy
+### Deploy
 
 O site é publicado na Vercel. Todas as páginas são geradas no build, a partir dos JSON de `public/data`.
 

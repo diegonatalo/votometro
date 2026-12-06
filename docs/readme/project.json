@@ -46,6 +46,28 @@
       "color": "10b981"
     }
   ],
+  "highlights": [
+    {
+      "title": "Nenhum número digitado à mão",
+      "desc": "Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data` a partir das APIs do TSE e do IBGE."
+    },
+    {
+      "title": "Build que confere os totais",
+      "desc": "O build falha se estados + exterior não somarem o total nacional, se os totais fugirem dos valores de referência ou se comparecimento e abstenção não fecharem."
+    },
+    {
+      "title": "Origem rastreável",
+      "desc": "Cada ingestão grava em `public/data/sources.json` os arquivos do TSE e do IBGE, com SHA-256 e tamanho, e cada seção mostra a fonte e o horário de referência."
+    },
+    {
+      "title": "Mapa leve",
+      "desc": "Os 27 estados são desenhados em SVG; os municípios de cada estado são baixados sob demanda e desenhados em Canvas, com índice em grade para o mouse."
+    },
+    {
+      "title": "E2E com acessibilidade",
+      "desc": "O Playwright roda contra o build de produção e passa o axe (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro."
+    }
+  ],
   "features": [
     {
       "title": "Mapa interativo",

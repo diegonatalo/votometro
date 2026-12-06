@@ -1,15 +1,11 @@
 <!-- Arquivo gerado pelo readme-kit. Não edite aqui: altere docs/readme/ e rode "readme-kit build". -->
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="Votômetro: O resultado do 2º turno de 2026, direto da fonte. github.com/diegonatalo/votometro. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" />
-
-<br />
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.svg" /><img src="docs/assets/banner-light.svg" alt="Votômetro: O resultado do 2º turno de 2026, direto da fonte. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" /></picture>
 
 <a href="https://votometrobr.vercel.app"><img src="docs/assets/btn-demo.svg" alt="Abrir o app ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo/votometro"><img src="docs/assets/btn-code.svg" alt="Código ↗" height="46" /></a>
 
-<br />
-
+[![CI](https://github.com/diegonatalo/votometro/actions/workflows/ci.yml/badge.svg)](https://github.com/diegonatalo/votometro/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript_6-3178c6?style=flat-square&logo=typescript&logoColor=white)
@@ -18,34 +14,44 @@
 ![Dados](https://img.shields.io/badge/dados-oficiais_do_TSE-10b981?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a?style=flat-square)
 
-</div>
+<a href="#demonstração">Demonstração</a> · <a href="#como-funciona">Como funciona</a> · <a href="#rodando-localmente">Rodando localmente</a> · <a href="#próximos-passos">Próximos passos</a>
 
 <br />
 
-<div align="center">
-
-<img src="docs/assets/h-sobre.svg" alt="01 · SOBRE: Sobre o projeto" width="100%" />
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shot-01.svg" /><img src="docs/assets/shot-01-light.svg" alt="Resultado com Lula e Flávio Bolsonaro lado a lado, com foto, partido, percentual em destaque e total de votos" width="100%" /></picture>
 
 </div>
 
-**O resultado do 2º turno de 2026, direto da fonte.**<br />
+## Sobre
+
 Mapa por estado e município, comparação com o 1º turno, voto no exterior e fonte e horário em cada número.
 
-<br />
+**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · d3-geo · d3-zoom · d3-scale · d3-interpolate · d3-quadtree · d3-selection · topojson-client · topojson-server · topojson-simplify · unzipper · tsx
 
-<div align="center">
+## Destaques
 
-<img src="docs/assets/h-demo.svg" alt="02 · DEMO: Demonstração" width="100%" />
+- **Nenhum número digitado à mão.** Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data` a partir das APIs do TSE e do IBGE.
+- **Build que confere os totais.** O build falha se estados + exterior não somarem o total nacional, se os totais fugirem dos valores de referência ou se comparecimento e abstenção não fecharem.
+- **Origem rastreável.** Cada ingestão grava em `public/data/sources.json` os arquivos do TSE e do IBGE, com SHA-256 e tamanho, e cada seção mostra a fonte e o horário de referência.
+- **Mapa leve.** Os 27 estados são desenhados em SVG; os municípios de cada estado são baixados sob demanda e desenhados em Canvas, com índice em grade para o mouse.
+- **E2E com acessibilidade.** O Playwright roda contra o build de produção e passa o axe (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro.
 
-</div>
+## Funcionalidades
+
+- **Mapa interativo.** Veja quem ficou à frente em cada estado, com tooltip e legenda. Dê zoom e arraste, ou use as setas do teclado.
+- **Estado e municípios.** Clique num estado para aproximar e listar os municípios dele, com filtro e ordenação.
+- **Busca de município.** Digite o nome e escolha na lista com autocomplete, inclusive pelo teclado.
+- **Resumo por região.** Compare Norte, Nordeste, Centro-Oeste, Sudeste e Sul: percentuais, diferença em votos e quantos estados cada lado venceu.
+- **Entre os turnos.** Veja a variação de cada candidato do 1º para o 2º turno, no Brasil e no exterior, sempre com sinal (+ ou −).
+- **Todos os estados.** Tabela que você pode ordenar e filtrar por região, como alternativa acessível ao mapa.
+- **Seções após as 17h.** Mede o resultado das seções que encerraram depois do horário regular. Nunca estima nada (veja abaixo).
+- **Claro e escuro.** Segue o tema do seu sistema e deixa trocar com um clique.
+
+## Demonstração
 
 <div align="center">
 
 <sub>Capturas com os dados reais do TSE (referência 25/10/2026 23:27:02).</sub>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/shot-01.svg" /><img src="docs/assets/shot-01-light.svg" alt="Resultado com Lula e Flávio Bolsonaro lado a lado, com foto, partido, percentual em destaque e total de votos" width="100%" /></picture>
-
-<br />
 
 <img src="docs/assets/shot-02.svg" alt="Mapa com a Bahia selecionada, mostrando os municípios coloridos por candidato e o painel com os totais do estado" width="100%" />
 <br />
@@ -71,51 +77,23 @@ Mapa por estado e município, comparação com o 1º turno, voto no exterior e f
 
 </div>
 
-<br />
+## Como funciona
 
-<div align="center">
+| Conceito | Regra |
+| --- | --- |
+| **Dados** | Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data`. Nenhum número é digitado à mão. |
+| **Percentuais** | Calculados sobre os votos válidos (sem brancos e nulos), com os dois candidatos no mesmo formato. |
+| **Cor do mapa** | Vermelho para Lula à frente, azul para Flávio Bolsonaro à frente, em 4 faixas pelo percentual do mais votado: 50–55%, 55–60%, 60–70% e 70% ou mais. |
+| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência, se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
+| **Fonte e horário** | Cada seção mostra “Fonte: TSE”, o arquivo de origem e a data/hora de referência do arquivo. |
+| **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. O fim do horário de cada município é a hora de abertura mais comum das urnas dele mais nove horas; quando essa hora difere da mais comum no estado, o painel avisa e a validação lista os municípios. |
 
-<img src="docs/assets/h-func.svg" alt="03 · FUNCIONALIDADES: O que dá para fazer" width="100%" />
+> [!NOTE]
+> O TSE publicou os Boletins de Urna do 2º turno em 27/10/2026. Os dados de `overtime.json` vêm dos boletins
+> dos 27 estados (`pnpm overtime`), e a soma das seções, dos votos e do comparecimento bate com a totalização
+> do TSE sem o exterior; o build confere isso a cada execução. O exterior (arquivo ZZ) fica fora desse cálculo.
 
-</div>
-
-<div align="center">
-
-<img src="docs/assets/f-01.svg" alt="Mapa interativo: Veja quem ficou à frente em cada estado, com tooltip e legenda. Dê zoom e arraste, ou use as setas do teclado." width="49%" />
-<img src="docs/assets/f-02.svg" alt="Estado e municípios: Clique num estado para aproximar e listar os municípios dele, com filtro e ordenação." width="49%" />
-<br />
-<img src="docs/assets/f-03.svg" alt="Busca de município: Digite o nome e escolha na lista com autocomplete, inclusive pelo teclado." width="49%" />
-<img src="docs/assets/f-04.svg" alt="Resumo por região: Compare Norte, Nordeste, Centro-Oeste, Sudeste e Sul: percentuais, diferença em votos e quantos estados cada lado venceu." width="49%" />
-<br />
-<img src="docs/assets/f-05.svg" alt="Entre os turnos: Veja a variação de cada candidato do 1º para o 2º turno, no Brasil e no exterior, sempre com sinal (+ ou −)." width="49%" />
-<img src="docs/assets/f-06.svg" alt="Todos os estados: Tabela que você pode ordenar e filtrar por região, como alternativa acessível ao mapa." width="49%" />
-<br />
-<img src="docs/assets/f-07.svg" alt="Seções após as 17h: Mede o resultado das seções que encerraram depois do horário regular. Nunca estima nada (veja abaixo)." width="49%" />
-<img src="docs/assets/f-08.svg" alt="Claro e escuro: Segue o tema do seu sistema e deixa trocar com um clique." width="49%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-stack.svg" alt="04 · STACK: Stack" width="100%" />
-
-</div>
-
-<div align="center">
-
-<img src="docs/assets/stack.svg" alt="Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, d3-geo, d3-zoom, d3-scale, d3-interpolate, d3-quadtree, d3-selection, topojson-client, topojson-server, topojson-simplify, unzipper, tsx" width="100%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-run.svg" alt="05 · COMO RODAR: Rodando localmente" width="100%" />
-
-</div>
+## Rodando localmente
 
 Requer [Node.js](https://nodejs.org) e [pnpm](https://pnpm.io).
 
@@ -148,7 +126,7 @@ baixa tudo de novo).
 Cada ingestão grava em `public/data/sources.json` a lista dos arquivos usados (TSE e IBGE), com o
 SHA-256 e o tamanho de cada um, para conferir de onde vieram os dados publicados.
 
-### 🔑 Variáveis de ambiente
+### Variáveis de ambiente
 
 | Variável | Para que serve | Se não definir |
 | --- | --- | --- |
@@ -160,7 +138,7 @@ Só precisa definir se publicar em outro domínio:
 NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br pnpm build
 ```
 
-### 🧪 Testes
+### Testes
 
 ```bash
 pnpm test
@@ -179,13 +157,10 @@ pnpm test:e2e
 
 Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
-<br />
+## Estrutura
 
-<div align="center">
-
-<img src="docs/assets/h-estrutura.svg" alt="06 · ESTRUTURA: Estrutura" width="100%" />
-
-</div>
+<details>
+<summary>Ver a árvore de pastas</summary>
 
 ```text
 ├── app/            landing (/), o resultado em /app, layout, favicon, imagem Open Graph, robots e sitemap
@@ -203,31 +178,9 @@ public/
 docs/               fontes, banner e capturas de tela deste README
 ```
 
-<br />
+</details>
 
-<div align="center">
-
-<img src="docs/assets/h-mais.svg" alt="07 · MAIS: Mais informações" width="100%" />
-
-</div>
-
-### 🧠 Como funciona
-
-| Conceito | Regra |
-| --- | --- |
-| **Dados** | Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data`. Nenhum número é digitado à mão. |
-| **Percentuais** | Calculados sobre os votos válidos (sem brancos e nulos), com os dois candidatos no mesmo formato. |
-| **Cor do mapa** | Vermelho para Lula à frente, azul para Flávio Bolsonaro à frente, em 4 faixas pelo percentual do mais votado: 50–55%, 55–60%, 60–70% e 70% ou mais. |
-| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência, se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
-| **Fonte e horário** | Cada seção mostra “Fonte: TSE”, o arquivo de origem e a data/hora de referência do arquivo. |
-| **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. O fim do horário de cada município é a hora de abertura mais comum das urnas dele mais nove horas; quando essa hora difere da mais comum no estado, o painel avisa e a validação lista os municípios. |
-
-> [!NOTE]
-> O TSE publicou os Boletins de Urna do 2º turno em 27/10/2026. Os dados de `overtime.json` vêm dos boletins
-> dos 27 estados (`pnpm overtime`), e a soma das seções, dos votos e do comparecimento bate com a totalização
-> do TSE sem o exterior; o build confere isso a cada execução. O exterior (arquivo ZZ) fica fora desse cálculo.
-
-### 📚 Sobre os dados
+## Sobre os dados
 
 | Dado | Fonte |
 | --- | --- |
@@ -254,22 +207,21 @@ Limitações conhecidas:
 
 </details>
 
-### 🌐 Deploy
+## Deploy
 
 O site é publicado na Vercel. Todas as páginas são geradas no build, a partir dos JSON de `public/data`.
 
 - O site está no ar em [votometrobr.vercel.app](https://votometrobr.vercel.app). Esse é o endereço padrão do Open Graph, do canonical e do sitemap; em outro domínio, defina `NEXT_PUBLIC_SITE_URL` no build.
 - Se os dados mudarem, rode o build de novo: a imagem de compartilhamento usa os números do momento.
 
-### 🧭 Próximos passos
+## Próximos passos
 
-- [x] Publicar o painel “Após as 17h” com os números dos Boletins de Urna do 2º turno.
 - [ ] Testes do índice espacial do mapa (hoje os testes cobrem a geometria por estado, não o índice em grade do Canvas).
 - [ ] Medir o desempenho do mapa em celulares reais (os testes foram feitos em navegador headless).
 - [ ] Conferir o preview de compartilhamento no site publicado (WhatsApp, X, LinkedIn).
 - [ ] Atualizar os dados sozinho com um agendamento, em vez de rodar `build-data` à mão.
 
-### 📄 Créditos e licença
+## Créditos e licença
 
 - Dados de votação, fotos dos candidatos e Boletins de Urna: [TSE](https://www.tse.jus.br).
 - Malhas de estados e municípios: [IBGE](https://servicodados.ibge.gov.br/api/docs/malhas).
@@ -280,23 +232,6 @@ O site é publicado na Vercel. Todas as páginas são geradas no build, a partir
 <br />
 
 <div align="center">
-
-<img src="docs/assets/h-autor.svg" alt="08 · AUTOR: Autor" width="100%" />
-
-</div>
-
-<div align="center">
-
-<a href="https://diegonatalo.dev"><img src="docs/assets/btn-portfolio.svg" alt="Portfólio ↗" height="46" /></a>
-<a href="https://www.linkedin.com/in/diegonatalo/"><img src="docs/assets/btn-linkedin.svg" alt="LinkedIn ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo"><img src="docs/assets/btn-github.svg" alt="GitHub ↗" height="46" /></a>
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/footer.svg" alt="© 2026 Diego Natalo. Feito com 💚 para quem quer conferir a apuração direto da fonte." width="100%" />
-
+<sub>Feito com 💚 para quem quer conferir a apuração direto da fonte.<br />
+© 2026 Diego Natalo · <a href="https://diegonatalo.dev">Portfólio</a> · <a href="https://www.linkedin.com/in/diegonatalo/">LinkedIn</a> · <a href="https://github.com/diegonatalo">GitHub</a></sub>
 </div>
