@@ -4,7 +4,7 @@
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado) e componentes com comportamento (busca, tabela, abas, contador e tela de erro).
+Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado), o cache e os hashes das origens (`sources.json`), o índice da busca de municípios e componentes com comportamento (busca, tabela, abas, contador, painel das 17h, skip link e tela de erro).
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
@@ -15,4 +15,4 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
+Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
