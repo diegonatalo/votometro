@@ -29,7 +29,7 @@ baixa tudo de novo).
 Cada ingestão grava em `public/data/sources.json` a lista dos arquivos usados (TSE e IBGE), com o
 SHA-256 e o tamanho de cada um, para conferir de onde vieram os dados publicados.
 
-### 🔑 Variáveis de ambiente
+### Variáveis de ambiente
 
 | Variável | Para que serve | Se não definir |
 | --- | --- | --- |
