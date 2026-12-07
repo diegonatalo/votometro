@@ -26,7 +26,7 @@
 
 Mapa por estado e município, comparação com o 1º turno, voto no exterior e fonte e horário em cada número.
 
-**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · d3-geo · d3-zoom · d3-scale · d3-interpolate · d3-quadtree · d3-selection · topojson-client · topojson-server · topojson-simplify · unzipper · tsx
+**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · d3-geo · d3-zoom · d3-interpolate · d3-selection · topojson-client · topojson-server · topojson-simplify · unzipper · tsx
 
 ## Destaques
 
@@ -109,10 +109,13 @@ Os arquivos de `public/data` já estão no projeto, então você pode pular o `b
 | --- | --- |
 | `pnpm dev` | Servidor de desenvolvimento em `localhost:3000` |
 | `pnpm build` | Valida os totais e gera o build de produção (falha se os números não baterem) |
+| `pnpm start` | Serve o build de produção |
 | `pnpm build-data` | Baixa os dados do TSE e do IBGE e regenera `public/data` |
 | `pnpm validate` | Roda só a validação sobre os JSON já gerados |
 | `pnpm overtime` | Procura os Boletins de Urna do 2º turno e regenera o painel das 17h (falha, sem mexer no arquivo, se o catálogo do TSE não os trouxer). Com `--uf XX` ou `--turno 1`, grava o recorte em `.cache/overtime-partial.json` |
 | `pnpm typecheck` | Checa os tipos com o TypeScript |
+| `pnpm lint` | Verifica o código com ESLint |
+| `pnpm test:coverage` | Roda os testes unitários com relatório de cobertura |
 
 > [!NOTE]
 > Não rode `pnpm build` com o servidor de desenvolvimento ligado. Os dois usam a pasta `.next` e o
