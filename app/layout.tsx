@@ -4,6 +4,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { THEME_KEY } from "@/lib/storage-keys";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
+import { SkipLink } from "@/components/skip-link";
 
 const display = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 const body = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-body", display: "swap" });
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript(THEME_KEY) }} />
       </head>
       <body className="min-h-screen antialiased">
+        <SkipLink className="skip-link" />
         {children}
       </body>
     </html>

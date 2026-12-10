@@ -367,6 +367,14 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     setAnnounce("Mostrando o Brasil.");
   }, [animateTo]);
 
+  // "← Brasil" do painel some com a volta ao Brasil: o foco vai para o estado que estava aberto,
+  // no mapa, e o teclado segue das setas dali (sem isso ele cairia no <body>).
+  const backFromPanel = useCallback(() => {
+    const uf = live.current.sel.uf;
+    reset();
+    if (uf) svgRef.current?.querySelector<SVGPathElement>(`[data-uf="${uf}"]`)?.focus();
+  }, [reset]);
+
   const backToUf = useCallback(() => {
     const uf = live.current.sel.uf;
     if (uf) selectUf(uf);
@@ -581,7 +589,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
           municipalities={sel.uf ? bundle?.byUf.get(sel.uf) ?? null : null}
           munisLoading={!bundle && status !== "error"}
           selectedIbge={sel.ibge ?? undefined}
-          onBack={reset}
+          onBack={backFromPanel}
           onBackToUf={sel.uf ? backToUf : undefined}
           onPickMuni={selectMuni}
         />

@@ -67,7 +67,8 @@ export const StatesTable = ({ states }: Props) => {
         </div>
         <p className="font-data ml-auto text-xs text-ink-3" aria-live="polite">{rows.length} de {states.length}</p>
       </div>
-      <div className="card scroll-thin max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de estados, role para os lados em telas pequenas">
+      {/* relative: o sr-only (absolute) dos cabeçalhos fica preso à região que rola, senão alarga a página */}
+      <div className="card scroll-thin relative max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de estados, role para os lados em telas pequenas">
         <table className="w-full min-w-[900px] border-collapse text-[0.95rem]">
           <caption className="sr-only">Resultado do 2º turno por estado</caption>
           <thead className="text-[0.8rem] text-ink-2">

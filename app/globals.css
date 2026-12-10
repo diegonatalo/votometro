@@ -83,12 +83,15 @@
   --shadow: 0 30px 60px -40px rgb(0 0 0 / 0.9);
 }
 
-/* Anel de "apurado": o anel do logo, pulsando de leve. */
+/*
+  Anel de "apurado": o anel do logo, pulsando de leve duas vezes e parando (menos de 5 s,
+  sem precisar de botão de pausa; WCAG 2.2.2).
+*/
 .led {
   border-radius: 9999px;
   border: 2.5px solid var(--ink);
   box-sizing: border-box;
-  animation: led 2.4s ease-in-out infinite;
+  animation: led 2.4s ease-in-out 2;
 }
 @keyframes led {
   50% {
@@ -96,9 +99,19 @@
   }
 }
 
+/*
+  O cabeçalho é fixo: abaixo do md ele quebra em duas linhas (logo + navegação de seções,
+  ~115 px); acima, uma linha só (~64 px). O scroll-padding acompanha, para o foco nunca
+  ficar escondido atrás dele (WCAG 2.4.11).
+*/
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: 8rem;
+}
+@media (min-width: 768px) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
 }
 
 body {

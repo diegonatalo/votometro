@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Wordmark } from "@/components/logo";
 
@@ -9,10 +9,20 @@ type ErrorScreenProps = {
   retry: () => void;
 };
 
+/**
+ * Tela de erro. O elemento que tinha o foco some junto com a tela que quebrou, então o foco
+ * vai para o título: o leitor de tela lê "A apuração travou." e o Tab segue para os botões.
+ */
 export const ErrorScreen = ({ error, retry }: ErrorScreenProps) => {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -22,7 +32,11 @@ export const ErrorScreen = ({ error, retry }: ErrorScreenProps) => {
       <main id="conteudo" className="mx-auto flex w-full max-w-6xl flex-1 flex-wrap items-center gap-12 px-4 pb-16 sm:px-6">
         <div className="flex min-w-0 flex-[1_1_26rem] flex-col gap-6">
           <p className="section-eyebrow font-semibold">Erro inesperado</p>
-          <h1 className="font-display text-5xl leading-[0.98] tracking-[-0.035em] text-balance sm:text-7xl">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display text-5xl leading-[0.98] tracking-[-0.035em] text-balance focus:outline-none sm:text-7xl"
+          >
             A apuração <em className="text-ink-3">travou.</em>
           </h1>
           <p className="max-w-lg text-lg leading-relaxed text-ink-2">

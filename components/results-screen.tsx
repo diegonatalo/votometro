@@ -8,7 +8,7 @@ import { Overtime } from "@/components/sections/overtime";
 import { Regions } from "@/components/sections/regions";
 import { RoundCompare } from "@/components/sections/round-compare";
 import { SiteFooter } from "@/components/site-footer";
-import { InPageLink, SkipLink } from "@/components/skip-link";
+import { InPageLink } from "@/components/skip-link";
 import { StatesTable } from "@/components/states-table";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SourceNote } from "@/components/source-note";
@@ -34,7 +34,6 @@ export const ResultsScreen = () => {
 
   return (
     <>
-      <SkipLink className="skip-link" />
       <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 pt-2.5 pb-1 sm:px-6 md:flex-nowrap md:py-3">
           <Link href="/" className="inline-flex shrink-0 items-center gap-3">

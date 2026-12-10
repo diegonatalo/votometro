@@ -29,4 +29,9 @@ describe("ErrorScreen", () => {
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(hrefs).toContain("/");
   });
+
+  it("leva o foco ao título", () => {
+    render(<ErrorScreen error={new Error("falhou")} retry={() => {}} />);
+    expect(screen.getByRole("heading", { level: 1, name: /A apuração/ })).toHaveFocus();
+  });
 });

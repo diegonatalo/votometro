@@ -123,15 +123,16 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
         </p>
       </div>
 
+      {/* min-w-0: sem ele a coluna cresce até a largura da tabela e a página rola de lado no celular */}
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <h3 className="section-eyebrow">Por estado</h3>
           {/* rola sozinha: com tabIndex, o teclado também rola a tabela */}
           <div
             role="region"
             aria-label="Seções que encerraram depois do horário, por estado"
             tabIndex={0}
-            className="scroll-thin mt-2 max-h-96 overflow-auto rounded-2xl border border-line bg-surface"
+            className="scroll-thin relative mt-2 max-h-96 overflow-auto rounded-2xl border border-line bg-surface"
           >
             <table className="w-full min-w-[420px] text-sm">
               <caption className="sr-only">Seções que encerraram depois do horário, por estado</caption>
@@ -159,7 +160,7 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
             </table>
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <h3 className="section-eyebrow">Municípios com mais seções</h3>
           <ol className="mt-2 border-t border-line text-sm">
             {topMun.map(([ibge, v]) => {
