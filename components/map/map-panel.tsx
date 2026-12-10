@@ -165,6 +165,14 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
               {list.length === 0 ? <li className="px-1.5 py-3 text-sm text-ink-3">Nenhum município encontrado.</li> : null}
             </ul>
           )}
+          {/* existe antes do filtro, para o leitor de tela anunciar o resultado sem sair do campo */}
+          <p role="status" className="sr-only">
+            {filter.trim() && municipalities
+              ? list.length === 0
+                ? "Nenhum município encontrado."
+                : `${fmtInt(list.length)} ${list.length === 1 ? "município" : "municípios"}`
+              : ""}
+          </p>
         </div>
       ) : null}
     </aside>

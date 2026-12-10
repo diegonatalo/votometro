@@ -54,7 +54,7 @@ const ResultPreview = ({ data }: { data: NationalFile }) => {
               <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: `var(--${c.id})` }} aria-hidden="true" />
               {displayName(c)}
             </p>
-            <p className="font-display mt-1.5 text-5xl leading-[0.95] tracking-[-0.03em] sm:text-6xl" style={{ color: `var(--${c.id})` }}>
+            <p className="font-display mt-1.5 text-[length:min(3rem,calc((100vw_-_88px)/6.6))] leading-[0.95] tracking-[-0.03em] sm:text-6xl" style={{ color: `var(--${c.id})` }}>
               {fmtPct(share)}
             </p>
             <p className="font-data mt-1.5 text-xs text-ink-2 sm:text-sm">{fmtInt(votes)} votos</p>
@@ -129,7 +129,7 @@ export const LandingPage = ({ data }: { data: NationalFile }) => {
             {facts.map((f) => (
               <div key={f.label} className="flex flex-col-reverse gap-1 border-line py-5 pr-4 max-lg:[&:nth-child(-n+2)]:border-b sm:py-7">
                 <dt className="text-sm text-ink-2">{f.label}</dt>
-                <dd className="font-display text-3xl tracking-[-0.02em] sm:text-[2.5rem]">{f.value}</dd>
+                <dd className="font-display text-[1.75rem] tracking-[-0.02em] min-[400px]:text-3xl sm:text-[2.5rem]">{f.value}</dd>
               </div>
             ))}
           </dl>

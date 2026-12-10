@@ -22,7 +22,7 @@ const CompareTable = ({ a, b, caption }: { a: Round1Row; b: Tally; caption: stri
   const bn2 = b.blank + b.nullVotes;
   const dash = <td className="px-3 py-3.5 text-right text-ink-3">—</td>;
   return (
-    <div className="scroll-thin overflow-x-auto">
+    <div className="scroll-thin relative overflow-x-auto">
       <table className="w-full min-w-[720px] border-collapse text-[0.95rem]">
         <caption className="sr-only">{caption}: 1º e 2º turno</caption>
         <thead className="text-[0.8rem] text-ink-2">
