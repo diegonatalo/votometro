@@ -50,7 +50,8 @@ export const PREVIEW = {
   height: 1350,
 };
 
-export const PRIVACY_NOTE = "O Votômetro não guarda nenhum dado seu: só a escolha de tema, no seu navegador.";
+export const PRIVACY_NOTE =
+  "O Votômetro não guarda nenhum dado seu nem pergunta em quem você vota: só a escolha de tema, no seu navegador.";
 
 export const FINAL_CTA = { title: "Estado por estado,", em: "cidade por cidade." };
 
@@ -67,6 +68,7 @@ export const FAQ: Faq[] = [
   },
   {
     question: "Guarda algum dado meu?",
-    answer: "Não. O site só guarda no navegador a sua escolha de tema claro ou escuro.",
+    answer:
+      "Não. O site só guarda no navegador a sua escolha de tema claro ou escuro, e não pergunta nem guarda em quem você vota. A hospedagem (Vercel, empresa dos Estados Unidos) registra dados técnicos de acesso, como IP e navegador, para entregar o site.",
   },
 ];
