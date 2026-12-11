@@ -8,6 +8,15 @@ export const ELE_T1 = "6257";
 export const ELE_T2 = "6258";
 const CACHE_DIR = path.join(".cache", "tse");
 
+/** O `sqcand` do TSE vira nome de arquivo: só dígitos, senão um valor como `../x` gravaria fora da pasta. */
+export function candidateSq(sq: unknown): string {
+  if (typeof sq !== "string" || !/^\d{1,15}$/.test(sq)) throw new Error(`sqcand inesperado do TSE: ${JSON.stringify(sq)}`);
+  return sq;
+}
+
+/** Os bytes começam como JPEG (`FF D8 FF`). */
+export const isJpeg = (bytes: Uint8Array): boolean => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Espaça as requisições e pausa tudo quando o servidor do TSE responde 429. */

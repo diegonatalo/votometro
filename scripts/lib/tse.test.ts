@@ -1,7 +1,7 @@
 import { mkdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearRecordedSources, recordedSources, sha256 } from "@/scripts/lib/sources";
-import { getJson, isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
+import { candidateSq, getJson, isJpeg, isRetryableStatus, parseUnit, pool, sourceMeta, toCount, toRound1, unitPath } from "@/scripts/lib/tse";
 
 const raw = {
   dg: "07/11/2026",
@@ -209,5 +209,20 @@ describe("getJson", () => {
       await expect(getJson(rel, { maxAgeMs: 0 })).resolves.toEqual({ v: 2 });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("candidateSq", () => {
+  it("aceita só dígitos, para o nome do arquivo da foto não sair da pasta", () => {
+    expect(candidateSq("280001234567")).toBe("280001234567");
+    for (const bad of ["../../x", "12/34", "", "1".repeat(16), 123, null]) expect(() => candidateSq(bad)).toThrow(/sqcand inesperado/);
+  });
+});
+
+describe("isJpeg", () => {
+  it("confere os bytes mágicos FF D8 FF", () => {
+    expect(isJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+    expect(isJpeg(new TextEncoder().encode("<html>"))).toBe(false);
+    expect(isJpeg(new Uint8Array([0xff, 0xd8]))).toBe(false);
   });
 });

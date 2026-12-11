@@ -53,6 +53,16 @@ const errorsOf = (f: ReturnType<typeof fixture>) =>
   validateAll(f.nationalFile, f.statesFile, f.munisFile, f.overtimeFile).filter((c) => c.level === "error");
 
 describe("validateAll", () => {
+  it("acusa foto de candidato fora de /img/candidatos/<sqcand>.jpeg", () => {
+    const f = withOvertime();
+    const person = { sq: "1", name: "A", ballotName: "A", party: "P", photo: "/img/candidatos/280001.jpeg" };
+    const candidate = { ...person, id: "lula" as const, number: "13", partyName: "P", coalition: "P", electionStatus: "Eleito" };
+    f.nationalFile.candidates = [{ ...candidate, vice: person }];
+    expect(errorsOf(f)).toEqual([]);
+    f.nationalFile.candidates = [{ ...candidate, vice: { ...person, photo: "/img/candidatos/../../x.jpeg" } }];
+    expect(errorsOf(f).map((c) => c.text)).toEqual(["Foto com caminho inesperado: /img/candidatos/../../x.jpeg"]);
+  });
+
   it("não acusa erro quando os dados batem com os totais de referência", () => {
     expect(errorsOf(withOvertime())).toEqual([]);
   });

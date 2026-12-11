@@ -12,6 +12,9 @@ export type Check = {
 const eq = (a: number, b: number) => a === b;
 const n = (x: number) => x.toLocaleString("pt-BR");
 
+/** Caminho público da foto de um candidato: o `sqcand` do TSE, só dígitos. */
+export const CANDIDATE_PHOTO = /^\/img\/candidatos\/\d{1,15}\.jpeg$/;
+
 /** Valida os arquivos gerados contra os totais nacionais conferidos. */
 export function validateAll(national: NationalFile, states: StatesFile, munis: MunicipalitiesFile, overtime: OvertimeFile): Check[] {
   const out: Check[] = [];
@@ -53,6 +56,9 @@ export function validateAll(national: NationalFile, states: StatesFile, munis: M
   for (const e of states.states) wins[winner(e)]++;
   info(`Estados vencidos: Lula ${wins.lula}, Flávio ${wins.flavio}, empate ${wins.tie}`);
   info(`Aptos ${n(nat.eligible)}; comparecimento ${n(nat.turnout)} (${((nat.turnout / nat.eligible) * 100).toFixed(2).replace(".", ",")}%)`);
+  const photos = national.candidates.flatMap((c) => [c.photo, c.vice.photo]);
+  const badPhotos = photos.filter((p) => !CANDIDATE_PHOTO.test(p));
+  check(badPhotos.length === 0, "Fotos dos candidatos em /img/candidatos/<sqcand>.jpeg", `Foto com caminho inesperado: ${badPhotos.join(", ")}`);
   out.push(...validateOvertime(overtime, national, states, munis));
   return out;
 }
