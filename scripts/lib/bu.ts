@@ -24,11 +24,27 @@ export function parseCkanPackage(json: unknown): CkanRes[] {
   });
 }
 
-/** Filtra no catálogo os zips de Boletim de Urna do turno (sem os arquivos de hash), opcionalmente de uma UF. */
+/** Endereço de download aceito do catálogo: só `https:` num host do TSE (`tse.jus.br` ou um subdomínio). */
+export function isTseDownloadUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "tse.jus.br" || u.hostname.endsWith(".tse.jus.br"));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Filtra no catálogo os zips de Boletim de Urna do turno (sem os arquivos de hash), opcionalmente de uma UF.
+ * Um BU com endereço fora do TSE ou sem `https` interrompe a ingestão: o catálogo não decide de onde baixar.
+ */
 export function pickBuResources(resources: CkanRes[], round: number, uf?: string): CkanRes[] {
   const label = round === 2 ? /Segundo turno/i : /Primeiro turno/i;
   const files = resources.filter((r) => /Boletim de Urna/i.test(r.name) && label.test(r.name) && !/Hash/i.test(r.name));
-  return uf ? files.filter((f) => f.name.startsWith(`${uf.toUpperCase()} -`)) : files;
+  const picked = uf ? files.filter((f) => f.name.startsWith(`${uf.toUpperCase()} -`)) : files;
+  const bad = picked.find((f) => !isTseDownloadUrl(f.url));
+  if (bad) throw new Error(`Endereço inesperado no catálogo do TSE (CKAN) para "${bad.name}": ${bad.url}. Só https em *.tse.jus.br.`);
+  return picked;
 }
 
 export type MissingBuContext = {

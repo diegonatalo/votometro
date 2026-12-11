@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BuSection } from "@/lib/overtime-cutoff";
 import path from "node:path";
 import {
-  addBuRow, assertBuMissingIsExpected, BU_COLUMNS, overtimeOutFile, PARTIAL_OVERTIME, parseBuHeader, parseCkanPackage, pickBuResources, PUBLISHED_OVERTIME,
+  addBuRow, assertBuMissingIsExpected, isTseDownloadUrl, BU_COLUMNS, overtimeOutFile, PARTIAL_OVERTIME, parseBuHeader, parseCkanPackage, pickBuResources, PUBLISHED_OVERTIME,
 } from "@/scripts/lib/bu";
 
 describe("parseCkanPackage", () => {
@@ -69,7 +69,7 @@ describe("addBuRow", () => {
 });
 
 describe("pickBuResources", () => {
-  const res = (name: string) => ({ name, url: `https://x/${name}.zip`, format: "ZIP" });
+  const res = (name: string) => ({ name, url: `https://cdn.tse.jus.br/estatistica/${name}.zip`, format: "ZIP" });
   const catalog = [
     res("AC - Boletim de Urna - Segundo turno - 26.10.2026"),
     res("SP - Boletim de Urna - Segundo turno - 26.10.2026"),
@@ -81,6 +81,21 @@ describe("pickBuResources", () => {
   it("filtra os BUs do turno, sem os arquivos de hash", () => {
     expect(pickBuResources(catalog, 2).map((r) => r.name.slice(0, 2))).toEqual(["AC", "SP"]);
     expect(pickBuResources(catalog, 1)).toHaveLength(1);
+  });
+
+  it("recusa BU fora do TSE ou sem https", () => {
+    const bu = "SP - Boletim de Urna - Segundo turno - 26.10.2026";
+    for (const url of ["http://cdn.tse.jus.br/bu.zip", "https://tse.jus.br.evil.test/bu.zip", "https://evil.test/tse.jus.br/bu.zip", "file:///etc/passwd"]) {
+      expect(() => pickBuResources([{ name: bu, url, format: "ZIP" }], 2)).toThrow(/Endereço inesperado/);
+    }
+  });
+
+  it("aceita https em tse.jus.br e subdomínios, e ignora recursos que não são BU", () => {
+    expect(isTseDownloadUrl("https://cdn.tse.jus.br/a.zip")).toBe(true);
+    expect(isTseDownloadUrl("https://tse.jus.br/a.zip")).toBe(true);
+    expect(isTseDownloadUrl("nao é url")).toBe(false);
+    const other = { name: "SP - Registro digital do voto - Segundo turno", url: "http://evil.test/x.zip", format: "ZIP" };
+    expect(pickBuResources([...catalog, other], 2)).toHaveLength(2);
   });
 
   it("filtra a UF pedida, sem diferenciar maiúsculas", () => {

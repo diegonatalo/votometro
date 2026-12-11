@@ -4,7 +4,7 @@ import { toMunicipalityIndex } from "@/lib/municipality-index";
 import { validateAll, validateMunicipalityIndex, validateSources } from "@/lib/validation";
 import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
 import { recordedSources, recordSource, toSourcesFile } from "./lib/sources";
-import { ELE_T1, ELE_T2, getJson, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
+import { candidateSq, ELE_T1, ELE_T2, getJson, isJpeg, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
 import { buildGeo } from "./build-geo";
 import { buildOvertime } from "./build-overtime";
 import { reportChecks } from "./validate";
@@ -27,7 +27,8 @@ const PHOTO_DIR = "public/img/candidatos";
  * dados, depois da validação. O hash registrado é o da foto usada (a que já estava em public/ ou a baixada).
  * Devolve o caminho público.
  */
-async function fetchPhoto(sq: string, pending: Map<string, Buffer>): Promise<string> {
+async function fetchPhoto(rawSq: string, pending: Map<string, Buffer>): Promise<string> {
+  const sq = candidateSq(rawSq);
   const dest = `${PHOTO_DIR}/${sq}.jpeg`;
   const url = `/img/candidatos/${sq}.jpeg`;
   const source = `${PHOTO_BASE}/${sq}.jpeg`;
@@ -41,6 +42,7 @@ async function fetchPhoto(sq: string, pending: Map<string, Buffer>): Promise<str
   const res = await fetch(source);
   if (!res.ok) throw new Error(`Foto ${sq}: HTTP ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
+  if (!isJpeg(bytes)) throw new Error(`Foto ${sq}: o TSE não devolveu um JPEG`);
   recordSource("tse-foto", source, bytes);
   pending.set(dest, bytes);
   return url;
