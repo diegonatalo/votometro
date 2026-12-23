@@ -44,7 +44,7 @@ Mapa por estado e município, comparação com o 1º turno, voto no exterior e f
 - **Resumo por região.** Compare Norte, Nordeste, Centro-Oeste, Sudeste e Sul: percentuais, diferença em votos e quantos estados cada lado venceu.
 - **Entre os turnos.** Veja a variação de cada candidato do 1º para o 2º turno, no Brasil e no exterior, sempre com sinal (+ ou −).
 - **Todos os estados.** Tabela que você pode ordenar e filtrar por região, como alternativa acessível ao mapa.
-- **Seções após as 17h.** Mede o resultado das seções que encerraram depois do horário regular. Nunca estima nada (veja abaixo).
+- **Seções após as 17h.** Mede o resultado das seções que encerraram mais de 15 minutos depois do horário regular. Nunca estima nada (veja abaixo).
 - **Claro e escuro.** Segue o tema do seu sistema e deixa trocar com um clique.
 
 ## Demonstração
@@ -158,7 +158,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro. Também conferem as três telas a 320 px sem rolagem lateral e o foco no mapa e sob o cabeçalho fixo. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
+Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro, no computador e a 320 px. Também conferem as três telas a 320 px sem rolagem lateral e o foco no mapa e sob o cabeçalho fixo. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
 ## Estrutura
 
