@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseTheme, themeScript } from "@/lib/theme";
 
-const KEY = "votometro:theme:v1";
+const KEY = "my-app:theme:v1";
 const COLORS = { light: "#ffffff", dark: "#000000" };
 
 const mockSystem = (dark: boolean) =>
