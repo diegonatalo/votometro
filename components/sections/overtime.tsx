@@ -1,6 +1,6 @@
 import { fmtInt, fmtPct } from "@/lib/format";
 import { CANDIDATES } from "@/lib/meta";
-import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeSummary, unavailableCopy } from "@/lib/overtime";
+import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeClosingNote, overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import { SectionTitle } from "@/components/section-title";
 import { validPct } from "@/lib/stats";
 import type { MunicipalitiesFile, OvertimeFile, OvertimeGroup } from "@/types";
@@ -15,10 +15,10 @@ const Method = () => {
       <summary className="cursor-pointer font-bold">Como calculamos</summary>
       <div className="mt-4 grid gap-6 leading-relaxed text-ink-2 md:grid-cols-3">
         <p>
-          <strong className="text-ink">O que é medido.</strong> O Boletim de Urna (BU) de cada seção registra a hora de abertura e a de encerramento da urna, em horário local da urna, e os votos da seção. A votação regular vai das 8h às 17h de Brasília; quem está na fila às 17h ainda vota.
+          <strong className="text-ink">O que é medido.</strong> O Boletim de Urna (BU) de cada seção registra a hora de abertura e a de encerramento da urna, em horário local da urna, e os votos da seção. A votação regular vai das 8h às 17h de Brasília.
         </p>
         <p>
-          <strong className="text-ink">Como separamos.</strong> Para cada município, o horário regular de encerramento é a hora mais comum de abertura das seções mais nove horas. Assim o corte equivale a 17h de Brasília em qualquer fuso. Consideramos “encerrou depois do horário” a seção cujo BU registra encerramento mais de 15 minutos após esse corte, porque o fechamento da urna costuma ocorrer minutos depois das 17h mesmo sem fila. A tabela de limiares mostra quantas seções passam por cada tolerância. Quando a hora mais comum de um município difere da mais comum no estado, o painel avisa.
+          <strong className="text-ink">Como separamos.</strong> Para cada município, o horário regular de encerramento é a hora mais comum de abertura das seções mais nove horas. Assim o corte equivale a 17h de Brasília em qualquer fuso. Consideramos “encerrou depois do horário” a seção cujo BU registra encerramento mais de 15 minutos após esse corte, porque o encerramento costuma ser registrado alguns minutos depois das 17h. A tabela de limiares mostra quantas seções passam por cada tolerância. Quando a hora mais comum de um município difere da mais comum no estado, o painel avisa.
         </p>
         <p>
           <strong className="text-ink">O que não é medido.</strong> Os arquivos públicos não registram a hora de cada voto. Por isso os números abaixo são o resultado <em>das seções</em> que encerraram depois do horário, e não dos votos dados depois das 17h. Nada é estimado ou projetado.
@@ -32,8 +32,8 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
   if (data.status === "unavailable" || !data.total) {
     const copy = unavailableCopy(data);
     return (
-      <section id="17h" aria-label="Votação além do horário regular" className="pt-20 sm:pt-28">
-        <SectionTitle n="04" em="do horário regular">Votação além</SectionTitle>
+      <section id="17h" aria-label="Seções que fecharam depois do horário regular" className="pt-20 sm:pt-28">
+        <SectionTitle n="04" em="depois do horário regular">Seções que fecharam</SectionTitle>
         <div className="mt-8 flex flex-wrap items-center gap-8 rounded-[1.75rem] border-[1.5px] border-dashed border-line p-6 sm:p-10" role="status">
           <svg viewBox="0 0 120 120" className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" aria-hidden="true">
             <circle cx="60" cy="60" r="50" fill="var(--surface-2)" />
@@ -55,6 +55,7 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
   const { after, upTo } = data.total;
   const pr = validPct(asTally(upTo));
   const sum = overtimeSummary(after, upTo);
+  const closing = overtimeClosingNote(data);
   const nameOf = new Map(munis.rows.map((r) => [r[0], `${r[1]} (${r[2]})`]));
   const ufOf = new Map(munis.rows.map((r) => [r[0], r[2]]));
   const divergences = openingDivergences(data, (ibge) => ufOf.get(ibge));
@@ -68,8 +69,8 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
     .sort((a, b) => b[1].after.sections - a[1].after.sections);
 
   return (
-    <section id="17h" aria-label="Votação além do horário regular" className="pt-20 sm:pt-28">
-      <SectionTitle n="04" em="do horário regular">Votação além</SectionTitle>
+    <section id="17h" aria-label="Seções que fecharam depois do horário regular" className="pt-20 sm:pt-28">
+      <SectionTitle n="04" em="depois do horário regular">Seções que fecharam</SectionTitle>
       <p className="mt-4 max-w-3xl text-lg leading-relaxed text-ink-2">
         Quantos votos vieram das seções que fecharam depois do horário regular, para quem foram e quanto pesam no resultado.
       </p>
@@ -119,7 +120,7 @@ export const Overtime = ({ data, munis }: { data: OvertimeFile; munis: Municipal
       <div role="note" className="mt-4 flex gap-3 rounded-3xl bg-surface-2 p-5 text-[0.95rem] leading-relaxed sm:px-7">
         <svg viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 shrink-0 fill-none stroke-ink stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg>
         <p>
-          <strong>São todos os votos dessas seções, inclusive os dados antes das 17h.</strong> O Boletim de Urna registra só a hora em que cada seção fechou, não a hora de cada voto. Por isso não dá para saber quantos votos foram dados depois das 17h. Consideramos fora do horário a seção que fechou mais de 15 minutos depois das 17h, porque a urna costuma ser encerrada alguns minutos depois mesmo sem fila. O recorte não inclui o exterior.
+          <strong>São todos os votos dessas seções, inclusive os dados antes das 17h.</strong> O Boletim de Urna registra só a hora em que cada seção fechou, não a hora de cada voto. Por isso não dá para saber quantos votos foram dados depois das 17h. Consideramos fora do horário a seção que fechou mais de 15 minutos depois das 17h, porque o encerramento costuma ser registrado alguns minutos depois. {closing} O recorte não inclui o exterior.
         </p>
       </div>
 

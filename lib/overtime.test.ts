@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeSummary, unavailableCopy } from "@/lib/overtime";
+import { openingDivergenceLabel, openingDivergenceNote, openingDivergences, overtimeClosingNote, overtimeSummary, unavailableCopy } from "@/lib/overtime";
 import type { OvertimeGroup } from "@/types";
 
 const group = (g: Partial<OvertimeGroup>): OvertimeGroup => ({ sections: 0, lula: 0, flavio: 0, blank: 0, nullVotes: 0, turnout: 0, ...g });
@@ -34,6 +34,21 @@ describe("overtimeSummary", () => {
     const empty = overtimeSummary(group({}), group({}));
     expect(empty.ofAllVotes).toBe(0);
     expect(empty.candidates.every((c) => c.validShare === 0 && c.ofCandidateTotal === 0)).toBe(true);
+  });
+});
+
+describe("overtimeClosingNote", () => {
+  const total = { after: group({ sections: 1200 }), upTo: group({ sections: 9000 }), noTime: 0 };
+
+  it("conta as seções que fecharam mais de uma hora depois, sem dizer o motivo", () => {
+    expect(overtimeClosingNote({ total, thresholds: [{ minutes: 15, sections: 1200 }, { minutes: 60, sections: 1001 }] })).toBe(
+      "Dessas 1.200 seções, 1.001 fecharam mais de uma hora depois do horário regular. Os boletins não dizem o motivo.",
+    );
+    expect(overtimeClosingNote({ total, thresholds: [{ minutes: 60, sections: 1 }] })).toContain("1 fechou mais de uma hora");
+  });
+
+  it("sem o limiar de 60 minutos, não inventa a conta", () => {
+    expect(overtimeClosingNote({ total, thresholds: [{ minutes: 15, sections: 1200 }] })).toBe("Os boletins não dizem o motivo.");
   });
 });
 
