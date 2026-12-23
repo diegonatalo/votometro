@@ -8,7 +8,7 @@ import type { OvertimeFile, OvertimeGroup } from "@/types";
  * a hora cheia de abertura mais comum entre as suas seções (a moda) + 9h, na hora local da urna.
  */
 
-/** Tolerância (min) após as 17h: o encerramento do BU costuma ocorrer minutos depois do horário, sem fila. */
+/** Tolerância (min) após as 17h: o encerramento costuma ser registrado no BU alguns minutos depois do horário. */
 export const CUTOFF_MIN = 15;
 /** Duração do horário regular de votação, em horas (8h às 17h). */
 export const VOTING_HOURS = 9;

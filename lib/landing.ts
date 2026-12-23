@@ -1,3 +1,5 @@
+import { CUTOFF_MIN } from "@/lib/overtime-cutoff";
+
 /** Textos da landing (`/`). As seções ficam em `components/landing/`. */
 
 export const HERO = {
@@ -5,7 +7,7 @@ export const HERO = {
   title: "A apuração do 2º turno inteira,",
   titleEm: "num mapa só.",
   subtitle:
-    "O resultado nacional, cada estado e cada município, a comparação com o 1º turno e as seções que fecharam depois do horário. Todos os números vêm do TSE, com a fonte e o horário ao lado.",
+    `O resultado nacional, cada estado e cada município, a comparação com o 1º turno e as seções que fecharam mais de ${CUTOFF_MIN} minutos depois do horário regular. Todos os números vêm do TSE, com a fonte e o horário ao lado.`,
 };
 
 export type Highlight = { title: string; text: string };
@@ -25,7 +27,7 @@ export const HIGHLIGHTS: Highlight[] = [
   },
   {
     title: "Seções fechadas depois das 17h",
-    text: "Quantas seções fecharam depois do horário regular, em cada estado, segundo o boletim de urna.",
+    text: `Quantas seções fecharam mais de ${CUTOFF_MIN} minutos depois do horário regular, em cada estado, segundo o boletim de urna.`,
   },
 ];
 
