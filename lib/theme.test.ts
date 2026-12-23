@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseTheme, themeScript } from "@/lib/theme";
 
-const KEY = "my-app:theme:v1";
+const KEY = "votometro:theme:v1";
 const COLORS = { light: "#ffffff", dark: "#000000" };
 
 const mockSystem = (dark: boolean) =>
@@ -48,10 +48,12 @@ describe("themeScript", () => {
     expect(document.querySelector("meta")).toHaveAttribute("content", "#000000");
   });
 
-  it("não quebra a página se o armazenamento estiver bloqueado", () => {
+  it("com o armazenamento bloqueado, segue o sistema", () => {
+    mockSystem(true);
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("bloqueado", "SecurityError");
     });
-    expect(() => run(themeScript(KEY))).not.toThrow();
+    run(themeScript(KEY));
+    expect(isDark()).toBe(true);
   });
 });
