@@ -1,3 +1,5 @@
+import { CUTOFF_MIN } from "@/lib/overtime-cutoff";
+
 /** URL pública do site. Para outro domínio, defina NEXT_PUBLIC_SITE_URL no build. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://votometrobr.vercel.app").replace(/\/+$/, "");
 export const SITE_NAME = "Votômetro";
@@ -11,4 +13,4 @@ export const SITE_DESCRIPTION =
 /** Título e descrição de `/app` (a landing `/` usa os do site). */
 export const APP_TITLE = "Resultado por estado e município";
 export const APP_DESCRIPTION =
-  "Mapa interativo e tabelas do 2º turno da eleição presidencial de 2026 por estado e município, com a comparação com o 1º turno e as seções que fecharam depois das 17h. Dados oficiais do TSE.";
+  `Mapa interativo e tabelas do 2º turno da eleição presidencial de 2026 por estado e município, com a comparação com o 1º turno e as seções que fecharam mais de ${CUTOFF_MIN} minutos depois das 17h. Dados oficiais do TSE.`;

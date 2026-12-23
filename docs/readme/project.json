@@ -93,7 +93,7 @@
     },
     {
       "title": "Seções após as 17h",
-      "desc": "Mede o resultado das seções que encerraram depois do horário regular. Nunca estima nada (veja abaixo)."
+      "desc": "Mede o resultado das seções que encerraram mais de 15 minutos depois do horário regular. Nunca estima nada (veja abaixo)."
     },
     {
       "title": "Claro e escuro",

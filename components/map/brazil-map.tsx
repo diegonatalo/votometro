@@ -20,7 +20,6 @@ import { MapPanel, type PanelEntity } from "./map-panel";
 import { MunicipalitySearch } from "./municipality-search";
 import { Tooltip, type TooltipInfo } from "./tooltip";
 
-type LoadStatus = "idle" | "loading" | "ready" | "error";
 type Sel = { uf: string | null; ibge: string | null };
 type Hover = { kind: "uf" | "mun"; id: string; x: number; y: number };
 
@@ -49,9 +48,12 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
   const theme = useThemeName();
   const [sel, setSel] = useState<Sel>({ uf: null, ibge: null });
   const [hover, setHover] = useState<Hover | null>(null);
-  const [status, setStatus] = useState<LoadStatus>("idle");
+  /** UFs cuja última carga dos municípios falhou. */
+  const [failedUfs, setFailedUfs] = useState<Record<string, boolean>>({});
   const [byUf, setByUf] = useState<Record<string, MuniBundle>>({});
   const [searchList, setSearchList] = useState<MunicipalityName[] | null>(null);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const searchLoading = useRef(false);
   const [size, setSize] = useState({ w: 800, h: 800 });
   const [announce, setAnnounce] = useState("");
 
@@ -96,7 +98,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
       if (have) return Promise.resolve(have);
       const running = inflight.current.get(target);
       if (running) return running;
-      setStatus("loading");
+      setFailedUfs((prev) => ({ ...prev, [target]: false }));
       const suffix = `-${target}`;
       const p = (async () => {
         try {
@@ -112,10 +114,9 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
           const shapeIdx = new Map(shapes.map((sh, i) => [sh.ibge, i]));
           const nb: MuniBundle = { shapes, index: new GridIndex(shapes), list, byIbge, byUf, shapeIdx, meta: mfile.meta };
           setByUf((prev) => ({ ...prev, [target]: nb }));
-          setStatus("ready");
           return nb;
         } catch {
-          setStatus("error");
+          setFailedUfs((prev) => ({ ...prev, [target]: true }));
           return null;
         } finally {
           inflight.current.delete(target);
@@ -129,14 +130,18 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
 
   /** Nomes de todos os municípios para a busca (índice leve: código IBGE, nome e UF, sem números nem geometria). */
   const loadSearchList = useCallback(async () => {
-    if (searchList) return;
+    if (searchList || searchLoading.current) return;
+    searchLoading.current = true;
+    setSearchFailed(false);
     try {
       const res = await fetch("/data/municipios-index.json");
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("HTTP");
       const f = (await res.json()) as MunicipalityIndexFile;
       setSearchList(f.rows.map(fromIndexRow));
     } catch {
-      /* a busca segue vazia */
+      setSearchFailed(true);
+    } finally {
+      searchLoading.current = false;
     }
   }, [searchList]);
 
@@ -353,7 +358,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
       void loadMunis(m.uf).then((b) => {
         const idx = b?.shapeIdx.get(m.ibge);
         const shape = idx !== undefined ? b?.shapes[idx] : undefined;
-        if (shape && live.current.sel.ibge === m.ibge) animateTo(fitBounds(shape.bounds, 0.22));
+        if (shape && live.current.sel.ibge === m.ibge) animateTo(fitBounds(shape.focus, 0.22));
       });
       setAnnounce(`${m.name}, ${m.uf} selecionado.`);
     },
@@ -374,6 +379,14 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     reset();
     if (uf) svgRef.current?.querySelector<SVGPathElement>(`[data-uf="${uf}"]`)?.focus();
   }, [reset]);
+
+  // O aviso some com a nova tentativa, e o botão com ele: o foco vai para o estado aberto, no mapa.
+  const retryMunis = useCallback(() => {
+    const uf = live.current.sel.uf;
+    if (!uf) return;
+    void loadMunis(uf);
+    svgRef.current?.querySelector<SVGPathElement>(`[data-uf="${uf}"]`)?.focus({ preventScroll: true });
+  }, [loadMunis]);
 
   const backToUf = useCallback(() => {
     const uf = live.current.sel.uf;
@@ -478,12 +491,13 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     return e ? { name: e.name, detail: "Estado", tally: e, x: hover.x, y: hover.y } : null;
   }, [hover, bundle, stateByUf]);
 
-  const loadingMunis = !bundle && status !== "error" && !!sel.uf;
+  const munisFailed = !!sel.uf && !bundle && !!failedUfs[sel.uf];
+  const loadingMunis = !!sel.uf && !bundle && !munisFailed;
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <MunicipalitySearch municipalities={searchList} onWake={() => void loadSearchList()} onPick={selectMuni} />
+        <MunicipalitySearch municipalities={searchList} failed={searchFailed} onWake={() => void loadSearchList()} onPick={selectMuni} />
         <InPageLink href="#tabela" className="ml-auto rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-surface-2">Ver como tabela</InPageLink>
       </div>
 
@@ -556,10 +570,10 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                     <span className="sr-only">Carregando municípios…</span>
                   </div>
                 ) : null}
-                {status === "error" ? (
+                {munisFailed ? (
                   <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 text-sm shadow-[var(--shadow)]" role="alert">
                     <span>Não foi possível carregar os municípios.</span>
-                    <button type="button" onClick={() => { setStatus("idle"); if (sel.uf) void loadMunis(sel.uf); }} className="rounded-full bg-inv px-4 py-2 font-semibold text-inv-ink hover:opacity-90">
+                    <button type="button" onClick={retryMunis} className="rounded-full bg-inv px-4 py-2 font-semibold text-inv-ink hover:opacity-90">
                       Tentar de novo
                     </button>
                   </div>
@@ -587,7 +601,8 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
           entity={entity}
           candidates={candidates}
           municipalities={sel.uf ? bundle?.byUf.get(sel.uf) ?? null : null}
-          munisLoading={!bundle && status !== "error"}
+          munisLoading={!bundle && !munisFailed}
+          munisFailed={munisFailed}
           selectedIbge={sel.ibge ?? undefined}
           onBack={backFromPanel}
           onBackToUf={sel.uf ? backToUf : undefined}

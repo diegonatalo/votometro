@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { FAQ, HERO, HIGHLIGHTS, HOW } from "@/lib/landing";
+import { APP_DESCRIPTION } from "@/lib/site";
 
 describe("landing", () => {
   it("tem os textos principais preenchidos", () => {
     expect(HERO.title.length).toBeGreaterThan(0);
     expect(HERO.subtitle.length).toBeGreaterThan(0);
     expect(HOW.intro.length).toBeGreaterThan(0);
+  });
+
+  it("ao dizer quais seções fecharam depois do horário, cita a tolerância de 15 minutos do painel", () => {
+    const highlight = HIGHLIGHTS.find((h) => h.title === "Seções fechadas depois das 17h")!;
+    for (const text of [HERO.subtitle, highlight.text, APP_DESCRIPTION]) {
+      expect(text).toContain("fecharam mais de 15 minutos depois");
+    }
   });
 
   it("tem 3 passos em \"Como funciona\", todos com texto", () => {

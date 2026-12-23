@@ -21,8 +21,15 @@ const CompareTable = ({ a, b, caption }: { a: Round1Row; b: Tally; caption: stri
   const bn1 = a.blank + a.nullVotes;
   const bn2 = b.blank + b.nullVotes;
   const dash = <td className="px-3 py-3.5 text-right text-ink-3">—</td>;
+  // rola sozinha em telas pequenas: com tabIndex, o teclado também rola a tabela
+  // (o contorno do foco fica para dentro porque o cartão das abas corta o que passa da borda)
   return (
-    <div className="scroll-thin relative overflow-x-auto">
+    <div
+      role="region"
+      aria-label={`${caption}: tabela do 1º e do 2º turno, role para os lados em telas pequenas`}
+      tabIndex={0}
+      className="scroll-thin relative overflow-x-auto -outline-offset-2!"
+    >
       <table className="w-full min-w-[720px] border-collapse text-[0.95rem]">
         <caption className="sr-only">{caption}: 1º e 2º turno</caption>
         <thead className="text-[0.8rem] text-ink-2">

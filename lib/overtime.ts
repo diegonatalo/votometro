@@ -1,3 +1,4 @@
+import { fmtInt } from "@/lib/format";
 import type { OvertimeFile, OvertimeGroup } from "@/types";
 
 export type OvertimeCandidate = {
@@ -45,6 +46,18 @@ export function overtimeSummary(after: OvertimeGroup, upTo: OvertimeGroup): Over
     blankNull: after.blank + after.nullVotes,
     candidates,
   };
+}
+
+/**
+ * Quantas das seções do painel fecharam mais de uma hora depois do horário regular, e que os boletins não
+ * dizem o motivo. Sem o limiar de 60 minutos no arquivo, fica só a segunda parte.
+ */
+export function overtimeClosingNote(data: Pick<OvertimeFile, "total" | "thresholds">): string {
+  const reason = "Os boletins não dizem o motivo.";
+  const total = data.total?.after.sections;
+  const late = data.thresholds?.find((t) => t.minutes === 60)?.sections;
+  if (!total || late === undefined) return reason;
+  return `Dessas ${fmtInt(total)} seções, ${fmtInt(late)} ${late === 1 ? "fechou" : "fecharam"} mais de uma hora depois do horário regular. ${reason}`;
 }
 
 /**

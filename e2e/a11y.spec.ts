@@ -21,6 +21,14 @@ for (const colorScheme of ["light", "dark"] as const) {
         await (colorScheme === "dark" ? html.toHaveClass(/dark/) : html.not.toHaveClass(/dark/));
         await expectNoA11yViolations(page);
       });
+
+      // o que só rola ou muda de lugar na tela pequena (tabela larga, menu) também passa pelo axe
+      test(`${path} sem violações de acessibilidade a 320 px`, async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto(path);
+        await expect(title(page, heading)).toBeVisible();
+        await expectNoA11yViolations(page);
+      });
     }
   });
 }

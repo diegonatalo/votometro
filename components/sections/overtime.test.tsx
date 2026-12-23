@@ -46,3 +46,15 @@ describe("Overtime: hora de abertura diferente da do estado (VOT-02)", () => {
     expect(screen.queryByText(/Atenção:/)).toBeNull();
   });
 });
+
+describe("Overtime: só o que o boletim prova", () => {
+  it("conta as seções que fecharam mais de uma hora depois a partir dos dados e não sugere o motivo", () => {
+    const d = data();
+    d.thresholds!.push({ minutes: 60, sections: 6 });
+    const { container } = render(<Overtime data={d} munis={munis} />);
+    expect(screen.getByRole("region", { name: "Seções que fecharam depois do horário regular" })).toHaveTextContent(
+      "Dessas 9 seções, 6 fecharam mais de uma hora depois do horário regular. Os boletins não dizem o motivo.",
+    );
+    expect(container).not.toHaveTextContent(/\bfila\b|votaram|votação além/i);
+  });
+});
