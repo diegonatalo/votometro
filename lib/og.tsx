@@ -18,7 +18,11 @@ const FLAVIO = "#1f45a8";
 /** As mesmas fontes do site, em WOFF (o gerador de imagens não lê WOFF2). */
 const font = (pkg: string, file: string) => readFileSync(path.join(process.cwd(), "node_modules", "@fontsource", pkg, "files", file));
 
-const FONTS = [
+/**
+ * Lidas só ao desenhar a imagem, que é gerada no build. O Next carrega este arquivo também para montar
+ * os metadados das páginas, e no servidor da Vercel as fontes não existem: lê-las aqui fora dava erro 500.
+ */
+const loadFonts = () => [
   { name: "Schibsted Grotesk", data: font("schibsted-grotesk", "schibsted-grotesk-latin-700-normal.woff"), weight: 700 as const, style: "normal" as const },
   { name: "Schibsted Grotesk", data: font("schibsted-grotesk", "schibsted-grotesk-latin-800-normal.woff"), weight: 800 as const, style: "normal" as const },
   { name: "Newsreader", data: font("newsreader", "newsreader-latin-500-normal.woff"), weight: 500 as const, style: "normal" as const },
@@ -84,6 +88,6 @@ export function renderOg() {
         </div>
       </div>
     ),
-    { ...OG_SIZE, fonts: FONTS },
+    { ...OG_SIZE, fonts: loadFonts() },
   );
 }
