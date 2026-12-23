@@ -1,5 +1,5 @@
-import { geoConicEqualArea, geoPath, type GeoProjection } from "d3-geo";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import { geoConicEqualArea, geoPath, type GeoPath, type GeoProjection } from "d3-geo";
+import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 
@@ -17,7 +17,10 @@ export type MuniShape = {
   ibge: string;
   uf: string;
   path: Path2D;
+  /** Limites de todos os polígonos, para achar o município sob o ponteiro. */
   bounds: [[number, number], [number, number]];
+  /** Limites do maior polígono, para enquadrar: Vitória (ES) inclui ilhas a mais de 1.000 km da costa. */
+  focus: [[number, number], [number, number]];
 };
 
 type Props = { id: string; uf?: string };
@@ -51,6 +54,14 @@ export function buildStateShapes(topo: Topology, projection: GeoProjection): Sta
   }));
 }
 
+/** O maior polígono da geometria, pela área projetada. */
+function largestPolygon(geometry: Geometry, gen: GeoPath): Geometry {
+  if (geometry.type !== "MultiPolygon") return geometry;
+  return geometry.coordinates
+    .map((coordinates): Polygon => ({ type: "Polygon", coordinates }))
+    .reduce((a, b) => (gen.area(b) > gen.area(a) ? b : a));
+}
+
 export function buildMuniShapes(topo: Topology, projection: GeoProjection): MuniShape[] {
   const gen = geoPath(projection).digits(1);
   return featuresOf(topo, "municipios").map((f) => ({
@@ -58,6 +69,7 @@ export function buildMuniShapes(topo: Topology, projection: GeoProjection): Muni
     uf: f.properties.uf ?? "",
     path: new Path2D(gen(f) ?? ""),
     bounds: gen.bounds(f),
+    focus: gen.bounds(largestPolygon(f.geometry, gen)),
   }));
 }
 

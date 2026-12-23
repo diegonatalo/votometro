@@ -43,4 +43,16 @@ describe("normalize", () => {
     expect(normalize("MARANHÃO")).toBe("maranhao");
     expect(normalize("Ceará")).toBe("ceara");
   });
+
+  it("trata hífen e espaço como iguais", () => {
+    expect(normalize("Ji-Paraná")).toBe("ji parana");
+    expect(normalize("Mogi – Guaçu")).toBe(normalize("Mogi Guaçu"));
+  });
+
+  it("ignora o apóstrofo, reto ou curvo, e o espaço no lugar dele", () => {
+    for (const s of ["Santa Bárbara D'Oeste", "santa barbara d’oeste", "santa barbara d´oeste", "santa barbara d oeste", "santa barbara doeste"]) {
+      expect(normalize(s)).toBe("santa barbara doeste");
+    }
+    expect(normalize("Sant'Ana do Livramento")).toBe(normalize("Santana do Livramento"));
+  });
 });

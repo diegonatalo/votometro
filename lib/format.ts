@@ -16,6 +16,16 @@ export function fmtCompact(n: number): string {
   return fmtInt(n);
 }
 
+/**
+ * Texto para comparar em buscas: sem acento, caixa nem pontuação. O apóstrofo some e o hífen vira espaço,
+ * para "Santa Bárbara D'Oeste" casar com "doeste" e "d oeste", e "Ji-Paraná" com "ji parana".
+ */
 export function normalize(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f'’‘ʼ`´]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\bd (?=[aeiou])/g, "d");
 }

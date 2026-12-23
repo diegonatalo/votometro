@@ -85,14 +85,35 @@ describe("MunicipalitySearch", () => {
 
   it("avisa quando não encontra", async () => {
     const { input } = setup();
+    // a região já existe antes da mensagem
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     await userEvent.type(input, "xyz");
-    expect(screen.getByRole("option")).toHaveTextContent("Nenhum município encontrado");
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(status).toHaveTextContent("Nenhum município encontrado");
   });
 
   it("antes de carregar os municípios, mostra que está carregando", async () => {
     const { input } = setup(null);
     await userEvent.type(input, "san");
-    expect(screen.getByRole("option")).toHaveTextContent("Carregando municípios…");
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando municípios…");
+  });
+
+  it("se a lista não carrega, mostra o erro no lugar de Carregando, e Tentar de novo devolve o foco ao campo", async () => {
+    const onWake = vi.fn();
+    const props = { municipalities: null, onWake, onPick: vi.fn() };
+    const { rerender } = render(<MunicipalitySearch {...props} />);
+    const input = screen.getByRole("combobox", { name: "Buscar município" });
+    await userEvent.type(input, "san");
+    rerender(<MunicipalitySearch {...props} failed />);
+    expect(screen.queryByText("Carregando municípios…")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar a lista de municípios.");
+    onWake.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(onWake).toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    rerender(<MunicipalitySearch {...props} />);
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 });
 
