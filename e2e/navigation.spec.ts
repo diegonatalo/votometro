@@ -15,6 +15,15 @@ for (const { path, heading } of PAGES) {
   });
 }
 
+// Para os robôs de prévia de link, o Next monta a página na hora, em vez de usar a do build.
+for (const { path } of PAGES) {
+  test(`a prévia do link de ${path} abre no WhatsApp`, async ({ request }) => {
+    const response = await request.get(path, { headers: { "user-agent": "WhatsApp/2.23.20.0" } });
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain('property="og:image"');
+  });
+}
+
 test("o botão da landing abre o app", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: "Abrir o app" }).first().click();
