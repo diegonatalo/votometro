@@ -68,6 +68,21 @@ it("o erro ao carregar um estado sai ao trocar para outro e volta ao reabrir o q
   expect(screen.queryByText(MAP_ERROR)).toBeNull();
 });
 
+it("se o estado não carrega, o painel não diz que não há municípios, e Tentar de novo leva o foco ao estado", async () => {
+  broken = ["municipios-ES"];
+  setup();
+  await openState("Espírito Santo");
+  await screen.findByText(MAP_ERROR);
+  expect.soft(screen.queryByText("Nenhum município encontrado.")).toBeNull();
+  expect.soft(screen.queryByText("A lista de municípios não carregou.")).not.toBeNull();
+
+  broken = [];
+  await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+  expect.soft(screen.getByRole("button", { name: /^Espírito Santo: Lula/ })).toHaveFocus();
+  expect(await screen.findByRole("button", { name: /^Vitória/ })).toBeInTheDocument();
+  expect(screen.queryByText("A lista de municípios não carregou.")).toBeNull();
+});
+
 it("a busca avisa quando o índice falha e tenta de novo", async () => {
   broken = ["municipios-index"];
   setup();

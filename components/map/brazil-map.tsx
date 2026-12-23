@@ -380,6 +380,14 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     if (uf) svgRef.current?.querySelector<SVGPathElement>(`[data-uf="${uf}"]`)?.focus();
   }, [reset]);
 
+  // O aviso some com a nova tentativa, e o botão com ele: o foco vai para o estado aberto, no mapa.
+  const retryMunis = useCallback(() => {
+    const uf = live.current.sel.uf;
+    if (!uf) return;
+    void loadMunis(uf);
+    svgRef.current?.querySelector<SVGPathElement>(`[data-uf="${uf}"]`)?.focus({ preventScroll: true });
+  }, [loadMunis]);
+
   const backToUf = useCallback(() => {
     const uf = live.current.sel.uf;
     if (uf) selectUf(uf);
@@ -565,7 +573,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                 {munisFailed ? (
                   <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 text-sm shadow-[var(--shadow)]" role="alert">
                     <span>Não foi possível carregar os municípios.</span>
-                    <button type="button" onClick={() => { if (sel.uf) void loadMunis(sel.uf); }} className="rounded-full bg-inv px-4 py-2 font-semibold text-inv-ink hover:opacity-90">
+                    <button type="button" onClick={retryMunis} className="rounded-full bg-inv px-4 py-2 font-semibold text-inv-ink hover:opacity-90">
                       Tentar de novo
                     </button>
                   </div>
@@ -594,6 +602,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
           candidates={candidates}
           municipalities={sel.uf ? bundle?.byUf.get(sel.uf) ?? null : null}
           munisLoading={!bundle && !munisFailed}
+          munisFailed={munisFailed}
           selectedIbge={sel.ibge ?? undefined}
           onBack={backFromPanel}
           onBackToUf={sel.uf ? backToUf : undefined}

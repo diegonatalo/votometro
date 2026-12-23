@@ -20,6 +20,8 @@ type Props = {
   candidates: Candidate[];
   municipalities: Municipality[] | null;
   munisLoading: boolean;
+  /** A carga dos municípios do estado falhou (o mapa mostra o aviso com "Tentar de novo"). */
+  munisFailed?: boolean;
   selectedIbge?: string;
   onBack: () => void;
   onPickMuni: (m: Municipality) => void;
@@ -35,7 +37,7 @@ const Row = ({ k, v }: { k: string; v: string }) => {
   );
 };
 
-export const MapPanel = ({ entity, candidates, municipalities, munisLoading, selectedIbge, onBack, onPickMuni, onBackToUf }: Props) => {
+export const MapPanel = ({ entity, candidates, municipalities, munisLoading, munisFailed = false, selectedIbge, onBack, onPickMuni, onBackToUf }: Props) => {
   const t = entity.tally;
   const p = validPct(t);
   const m = voteMargin(t);
@@ -140,6 +142,8 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, sel
                 <div key={i} className="skeleton h-7 rounded-md" />
               ))}
             </div>
+          ) : munisFailed && !municipalities ? (
+            <p className="mt-2 border-t border-line px-1.5 py-3 text-sm text-ink-2">A lista de municípios não carregou.</p>
           ) : (
             <ul className="scroll-thin mt-2 max-h-72 overflow-y-auto border-t border-line" tabIndex={0} aria-label="Lista de municípios">
               {list.map((x) => {
