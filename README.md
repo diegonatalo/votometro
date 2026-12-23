@@ -147,7 +147,7 @@ NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br pnpm build
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado), o cache e os hashes das origens (`sources.json`), o índice da busca de municípios e componentes com comportamento (busca, tabela, abas, contador, painel das 17h, skip link e tela de erro).
+Usa [Vitest](https://vitest.dev). Os testes cobrem as estatísticas (votos válidos, margem, vencedor, comparecimento e abstenção), a validação dos totais (inclusive do painel das 17h), a regra do horário de encerramento, a formatação, as faixas de cor do mapa, a geometria por estado e o enquadramento de cada município, o parser dos dados do TSE e dos Boletins de Urna (que recusa formato inesperado), o cache e os hashes das origens (`sources.json`), o índice e a busca de municípios e componentes com comportamento (mapa, busca, tabela, abas, contador, painel das 17h, skip link e tela de erro).
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
