@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build-data": "tsx scripts/build-data.ts",
     "validate": "tsx scripts/validate.ts",
