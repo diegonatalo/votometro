@@ -229,8 +229,9 @@ O site é publicado na Vercel. Todas as páginas são geradas no build, a partir
 
 ## Créditos e licença
 
-- Dados de votação, fotos dos candidatos e Boletins de Urna: [TSE](https://www.tse.jus.br).
-- Malhas de estados e municípios: [IBGE](https://servicodados.ibge.gov.br/api/docs/malhas).
+- Dados de votação, fotos dos candidatos e Boletins de Urna: [TSE](https://www.tse.jus.br). No [Portal de Dados Abertos](https://dadosabertos.tse.jus.br/dataset/resultados-2026), os conjuntos de resultados, candidatos e boletins estão sob Creative Commons Atribuição.
+- Malhas de estados e municípios: [IBGE](https://servicodados.ibge.gov.br/api/docs/malhas), sob licença compatível com a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br) ([nota do IBGE](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102268.pdf)). Elas foram simplificadas para o mapa.
+- A licença MIT cobre só o código. Quem reusar dados, fotos ou malhas precisa citar o TSE e o IBGE.
 - Mapa: [d3-geo](https://d3js.org/d3-geo), [d3-zoom](https://d3js.org/d3-zoom) e [TopoJSON](https://github.com/topojson/topojson).
 - Fontes: Newsreader, Schibsted Grotesk e IBM Plex Mono, via Google Fonts e Fontsource.
 - Distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE).

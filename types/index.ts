@@ -80,6 +80,7 @@ export type NationalFile = {
   meta: SourceMeta;
   national: Tally;
   abroad: Tally;
+  /** `states` não aparece em tela: a validação confere que os estados e o exterior somam o total nacional. */
   round1: { meta: SourceMeta; national: Round1Row; abroad: Round1Row; states: Record<string, Round1Row> };
   notes: Note[];
 };
