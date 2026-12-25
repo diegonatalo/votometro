@@ -191,7 +191,6 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     ctx.lineJoin = "round";
     ctx.lineWidth = (T.k < 4 ? 0.5 : 0.8) / k;
     ctx.strokeStyle = L.theme === "dark" ? "rgba(20,23,29,0.65)" : "rgba(255,255,255,0.8)";
-    let alpha = 1;
     const colors = colorsRef.current;
     const shapes = b.shapes;
     for (let i = 0; i < shapes.length; i++) {
@@ -199,13 +198,10 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
       if (onlySel && sh.uf !== selUf) continue;
       const bb = sh.bounds;
       if (bb[1][0] < x0 || bb[0][0] > x1 || bb[1][1] < y0 || bb[0][1] > y1) continue;
-      const a = selUf && sh.uf !== selUf ? 0.25 : 1;
-      if (a !== alpha) { ctx.globalAlpha = a; alpha = a; }
       ctx.fillStyle = colors[i] ?? "#888";
       ctx.fill(sh.path);
       if (strokeOn) ctx.stroke(sh.path);
     }
-    ctx.globalAlpha = 1;
     if (!interacting.current) {
       let cv = sn?.cv;
       if (!cv || cv.width !== c.width || cv.height !== c.height) {
