@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   addOvertimeSections,
+  closesNextDay,
   closingDelay,
+  closingMinutes,
   emptyOvertimeTotals,
   isAfterCutoff,
   minutesOfDay,
@@ -37,6 +39,29 @@ describe("minutesOfDay", () => {
     expect(minutesOfDay("")).toBeNaN();
     expect(minutesOfDay(undefined)).toBeNaN();
     expect(minutesOfDay("2026-10-25")).toBeNaN();
+  });
+});
+
+describe("closingMinutes", () => {
+  it("no mesmo dia da abertura, são os minutos do dia", () => {
+    expect(closingMinutes("2026-10-25 08:00:00", "2026-10-25 17:15:01")).toBe(minutesOfDay("2026-10-25 17:15:01"));
+  });
+
+  it("depois da meia-noite, soma um dia, nos dois formatos de data", () => {
+    expect(closingMinutes("2026-10-25 08:00:00", "2026-10-26 00:20:00")).toBe(hm(24, 20));
+    expect(closingMinutes("25/10/2026 08:00:00", "26/10/2026 00:20:00")).toBe(hm(24, 20));
+    expect(closingMinutes("2026-10-31 08:00:00", "2026-11-01 00:20:00")).toBe(hm(24, 20));
+    expect(closesNextDay(hm(24, 20))).toBe(true);
+    expect(closesNextDay(hm(23, 59))).toBe(false);
+  });
+
+  it("sem a data da abertura, ou com o encerramento num dia anterior, fica só a hora", () => {
+    expect(closingMinutes("", "2026-10-26 00:20:00")).toBe(20);
+    expect(closingMinutes("2026-10-25 08:00:00", "2026-10-24 17:00:00")).toBe(hm(17));
+  });
+
+  it("sem encerramento, devolve NaN", () => {
+    expect(closingMinutes("2026-10-25 08:00:00", "")).toBeNaN();
   });
 });
 
@@ -82,6 +107,13 @@ describe("closingDelay e isAfterCutoff", () => {
     expect(closingDelay(hm(17, 10), 8)).toBe(10);
     expect(isAfterCutoff(closingDelay(hm(17, 15), 8)!)).toBe(false);
     expect(isAfterCutoff(closingDelay(hm(17, 16), 8)!)).toBe(true);
+  });
+
+  it("o corte é exato: 17:15:00 ainda está dentro, 17:15:01 e 00:20 do dia seguinte não", () => {
+    const after = (closes: string) => isAfterCutoff(closingDelay(closingMinutes("2026-10-25 08:00:00", closes), 8)!);
+    expect(after("2026-10-25 17:15:00")).toBe(false);
+    expect(after("2026-10-25 17:15:01")).toBe(true);
+    expect(after("2026-10-26 00:20:00")).toBe(true);
   });
 
   it("município com horário diferente (abre às 7h na hora local): o fim é 16h locais", () => {

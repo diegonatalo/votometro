@@ -62,6 +62,12 @@ describe("addBuRow", () => {
     ]);
   });
 
+  it("um encerramento depois da meia-noite conta a partir do dia da abertura", () => {
+    const secs = new Map<string, BuSection>();
+    addBuRow(secs, h, row({ DT_ENCERRAMENTO: "2026-10-26 00:20:00" }));
+    expect([...secs.values()][0]?.closes).toBe(24 * 60 + 20);
+  });
+
   it("recusa contagem fora do formato, em vez de virar NaN", () => {
     expect(() => addBuRow(new Map(), h, row({ QT_VOTOS: "" }))).toThrow(/QT_VOTOS/);
     expect(() => addBuRow(new Map(), h, row({ QT_COMPARECIMENTO: "x" }))).toThrow(/QT_COMPARECIMENTO/);

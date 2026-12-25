@@ -15,7 +15,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { Open } from "unzipper";
-import { addOvertimeSections, CUTOFF_MIN, emptyOvertimeTotals, type BuSection } from "@/lib/overtime-cutoff";
+import { addOvertimeSections, closesNextDay, CUTOFF_MIN, emptyOvertimeTotals, type BuSection } from "@/lib/overtime-cutoff";
 import { validateOvertime, validateSources } from "@/lib/validation";
 import type { MunicipalitiesFile, NationalFile, OvertimeFile, SourcesFile, StatesFile } from "@/types";
 import {
@@ -142,6 +142,7 @@ export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> 
 
   const acc = emptyOvertimeTotals();
   let ref = "";
+  let nextDay = 0;
 
   for (const f of wanted) {
     const uf = f.name.slice(0, 2).toUpperCase();
@@ -151,6 +152,7 @@ export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> 
     await download(f.url, zip);
     recordSourceHash("tse-boletim-de-urna", f.url, await sha256File(zip));
     const secs = await readSections(zip);
+    nextDay += secs.filter((s) => closesNextDay(s.closes)).length;
     ref = ref || (f.name.match(/\d{2}\.\d{2}\.\d{4}/)?.[0] ?? "");
     addOvertimeSections(acc, uf, secs, (mun) => ibgeOf.get(`${uf}|${mun.replace(/^0+/, "")}`));
   }
@@ -161,7 +163,7 @@ export async function buildOvertime(generatedAt: string): Promise<OvertimeFile> 
     ...acc,
   };
   const { total } = acc;
-  console.log(`overtime: ${total.after.sections} seções após o corte (> ${CUTOFF_MIN} min depois das 17h), ${total.upTo.sections} dentro; ${total.noTime} sem horário.`);
+  console.log(`overtime: ${total.after.sections} seções após o corte (> ${CUTOFF_MIN} min depois das 17h), ${total.upTo.sections} dentro; ${total.noTime} sem horário; ${nextDay} encerraram depois da meia-noite.`);
   return out;
 }
 
