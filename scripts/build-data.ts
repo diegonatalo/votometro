@@ -1,7 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { UFS } from "@/lib/meta";
 import { toMunicipalityIndex } from "@/lib/municipality-index";
-import { validateAll, validateMunicipalityIndex, validateSources } from "@/lib/validation";
+import { validateAll, validateGeo, validateMunicipalityIndex, validateSources, validateStateMunicipalities } from "@/lib/validation";
+import type { Topology } from "topojson-specification";
 import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
 import { recordedSources, recordSource, toSourcesFile } from "./lib/sources";
 import { candidateSq, ELE_T1, ELE_T2, getJson, isJpeg, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
@@ -137,6 +138,9 @@ async function main() {
   const states: StatesFile = { meta: meta2, states: stateRows };
   const munis: MunicipalitiesFile = { meta: meta2, rows };
 
+  const byUf = Object.fromEntries(UFS.map(({ uf }) => [uf, { meta: meta2, rows: rows.filter((r) => r[2] === uf) } satisfies MunicipalitiesFile]));
+  const topoOf = (name: string) => JSON.parse(geoFiles.get(`${OUT}/geo/${name}.topo.json`)!) as Topology;
+
   const index = toMunicipalityIndex(munis);
   const overtime = await buildOvertime(generatedAt);
   // Os arquivos de origem (TSE e IBGE) com o SHA-256 dos bytes usados, para conferir e reproduzir a ingestão.
@@ -147,6 +151,8 @@ async function main() {
   const ok = reportChecks([
     ...validateAll(national, states, munis, overtime),
     validateMunicipalityIndex(index, munis),
+    ...validateStateMunicipalities(byUf, munis),
+    ...validateGeo(topoOf("estados"), Object.fromEntries(UFS.map(({ uf }) => [uf, topoOf(`municipios-${uf}`)])), munis),
     ...validateSources(sources),
   ]);
   if (!ok) {
@@ -159,7 +165,7 @@ async function main() {
   files.set(`${OUT}/states.json`, JSON.stringify(states));
   files.set(`${OUT}/municipios.json`, JSON.stringify(munis));
   files.set(`${OUT}/municipios-index.json`, JSON.stringify(index));
-  for (const u of UFS) files.set(`${OUT}/municipios-${u.uf}.json`, JSON.stringify({ meta: meta2, rows: rows.filter((r) => r[2] === u.uf) } satisfies MunicipalitiesFile));
+  for (const { uf } of UFS) files.set(`${OUT}/municipios-${uf}.json`, JSON.stringify(byUf[uf]));
   files.set(`${OUT}/overtime.json`, JSON.stringify(overtime));
   files.set(`${OUT}/sources.json`, JSON.stringify(sources));
   await writeAll(files);

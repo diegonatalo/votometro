@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { loadNational, loadOvertime, loadStates } from "@/lib/data";
-import { EXPECTED, UFS } from "@/lib/meta";
-import { validateAll, validateMunicipalityIndex, validateOvertime, validateSources } from "@/lib/validation";
+import { EXPECTED, MUNIS_WITHOUT_GEO, UFS } from "@/lib/meta";
+import { validateAll, validateGeo, validateMunicipalityIndex, validateOvertime, validateSources, validateStateMunicipalities } from "@/lib/validation";
 import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, SourceFile, SourcesFile, State, StatesFile, Tally } from "@/types";
+import type { Topology } from "topojson-specification";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -38,9 +39,10 @@ const fixture = () => {
     return sum;
   })();
   const round1 = { lula: EXPECTED.round1.lula, flavio: EXPECTED.round1.flavio, others: 0, blank: 0, nullVotes: 0, eligible: 0, turnout: 0 };
+  const noRound1 = { ...round1, lula: 0, flavio: 0 };
   const nationalFile: NationalFile = {
     candidates: [], meta, national, abroad, notes: [],
-    round1: { meta, national: round1, abroad: round1, states: {} },
+    round1: { meta, national: round1, abroad: noRound1, states: Object.fromEntries(UFS.map((u) => [u.uf, u.uf === "SP" ? { ...round1 } : { ...noRound1 }])) },
   };
   const rows: MunicipalityTuple[] = states.map((s) => [
     s.ibgeCode + "00001", "Município", s.uf, s.lula, s.flavio, s.blank, s.nullVotes, s.eligible, s.turnout, s.abstentions, s.sections, s.countedSections, s.notInstalled,
@@ -92,6 +94,24 @@ describe("validateAll", () => {
     expect(errorsOf(f).some((e) => e.text.startsWith("AC:"))).toBe(true);
   });
 
+  it("acusa abstenção, seções ou seções não instaladas dos municípios diferentes da UF", () => {
+    for (const [column, key] of [[9, "abstentions"], [10, "sections"], [11, "countedSections"], [12, "notInstalled"]] as const) {
+      const f = withOvertime();
+      f.munisFile.rows[0][column] += 1;
+      expect(errorsOf(f).some((e) => e.text.startsWith("AC:") && e.text.includes(key))).toBe(true);
+    }
+  });
+
+  it("acusa 1º turno em que estados + exterior não somam o nacional", () => {
+    const abroad = withOvertime();
+    abroad.nationalFile.round1.abroad.lula += 1;
+    expect(errorsOf(abroad).map((e) => e.text)).toEqual(["1º turno: estados + exterior ≠ nacional (lula)"]);
+
+    const missing = withOvertime();
+    delete missing.nationalFile.round1.states.AC;
+    expect(errorsOf(missing).map((e) => e.text)).toEqual(["1º turno: estados + exterior ≠ nacional (falta AC)"]);
+  });
+
   it("acusa quando a identidade de contagem falha", () => {
     const f = withOvertime();
     f.nationalFile.abroad.blank += 1;
@@ -102,6 +122,74 @@ describe("validateAll", () => {
     const f = withOvertime();
     f.statesFile.states.pop();
     expect(errorsOf(f).some((e) => e.text.includes("UFs"))).toBe(true);
+  });
+});
+
+describe("validateStateMunicipalities", () => {
+  const byUf = (munis: MunicipalitiesFile): Record<string, MunicipalitiesFile> =>
+    structuredClone(Object.fromEntries(UFS.map(({ uf }) => [uf, { meta: munis.meta, rows: munis.rows.filter((r) => r[2] === uf) }])));
+  const errorsFor = (change: (files: Record<string, MunicipalitiesFile>) => void) => {
+    const { munisFile } = fixture();
+    const files = byUf(munisFile);
+    change(files);
+    return validateStateMunicipalities(files, munisFile).filter((c) => c.level === "error").map((c) => c.text);
+  };
+
+  it("aceita as cópias por estado iguais a municipios.json", () => {
+    expect(errorsFor(() => {})).toEqual([]);
+  });
+
+  it.each(UFS.map((u) => u.uf))("acusa um voto diferente no arquivo de %s", (uf) => {
+    expect(errorsFor((files) => { files[uf].rows[0][3] += 1; })).toEqual([expect.stringContaining(`em ${uf} `)]);
+  });
+
+  it("acusa município a menos, referência antiga e arquivo ausente", () => {
+    expect(errorsFor((files) => { files.BA.rows.pop(); })).toHaveLength(1);
+    expect(errorsFor((files) => { files.BA.meta.reference = "25/10/2026 20:00:00"; })).toHaveLength(1);
+    expect(errorsFor((files) => { delete files.BA; })).toHaveLength(1);
+  });
+});
+
+describe("validateGeo", () => {
+  const topo = (name: string, ids: string[]): Topology => ({
+    type: "Topology",
+    arcs: [],
+    objects: { [name]: { type: "GeometryCollection", geometries: ids.map((id) => ({ type: "Polygon", arcs: [[0]], properties: { id } })) } },
+  });
+  /** Uma malha por UF com os municípios dados; o MT tem também um município que o IBGE não desenha. */
+  const errorsFor = (change: (ids: Record<string, string[]>) => void) => {
+    const { munisFile } = fixture();
+    const ids: Record<string, string[]> = { estados: UFS.map((u) => u.uf) };
+    for (const [ibge, , uf] of munisFile.rows) ids[uf] = [ibge];
+    const mt = munisFile.rows.find((r) => r[2] === "MT")!;
+    munisFile.rows.push([MUNIS_WITHOUT_GEO[0], "Sem malha", "MT", ...(mt.slice(3) as number[])] as MunicipalityTuple);
+    change(ids);
+    const munis = Object.fromEntries(UFS.map(({ uf }) => [uf, topo("municipios", ids[uf])]));
+    return validateGeo(topo("estados", ids.estados), munis, munisFile).filter((c) => c.level === "error").map((c) => c.text);
+  };
+
+  it("aceita as malhas completas, sem o município que o IBGE não desenha", () => {
+    expect(errorsFor(() => {})).toEqual([]);
+  });
+
+  it("aceita que esse município passe a ter malha", () => {
+    expect(errorsFor((ids) => { ids.MT.push(MUNIS_WITHOUT_GEO[0]); })).toEqual([]);
+  });
+
+  it("acusa município sem malha, malha de outro lugar, área repetida e estado ausente", () => {
+    expect(errorsFor((ids) => { ids.BA = []; })).toEqual(["Malha BA: falta 2900001"]);
+    expect(errorsFor((ids) => { ids.BA.push("3500001"); })).toEqual(["Malha BA: sobra 3500001"]);
+    expect(errorsFor((ids) => { ids.BA.push(ids.BA[0]); })).toEqual(["Malha BA: 1 repetido(s)"]);
+    expect(errorsFor((ids) => { ids.estados.pop(); })).toEqual(["Malha estados: falta TO"]);
+  });
+
+  it("um município sem contorno conta como ausente", () => {
+    const { munisFile } = fixture();
+    const munis = Object.fromEntries(UFS.map(({ uf }) => [uf, topo("municipios", munisFile.rows.filter((r) => r[2] === uf).map((r) => r[0]))]));
+    const collection = munis.AC.objects.municipios as unknown as { geometries: { type: null; arcs?: unknown }[] };
+    collection.geometries[0].type = null;
+    delete collection.geometries[0].arcs;
+    expect(validateGeo(topo("estados", UFS.map((u) => u.uf)), munis, munisFile)).toEqual([{ level: "error", text: "Malha AC: falta 1200001" }]);
   });
 });
 
@@ -330,5 +418,17 @@ describe("dados publicados", () => {
       JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", file), "utf8")) as T;
     const check = validateMunicipalityIndex(readJson<MunicipalityIndexFile>("municipios-index.json"), readJson<MunicipalitiesFile>("municipios.json"));
     expect(check.level).toBe("ok");
+  });
+
+  it("os arquivos que o mapa lê (municipios-UF.json e malhas) batem com municipios.json", () => {
+    const readJson = <T>(file: string) =>
+      JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", file), "utf8")) as T;
+    const byUf = <T>(file: (uf: string) => string) => Object.fromEntries(UFS.map(({ uf }) => [uf, readJson<T>(file(uf))]));
+    const munis = readJson<MunicipalitiesFile>("municipios.json");
+    const checks = [
+      ...validateStateMunicipalities(byUf<MunicipalitiesFile>((uf) => `municipios-${uf}.json`), munis),
+      ...validateGeo(readJson<Topology>("geo/estados.topo.json"), byUf<Topology>((uf) => `geo/municipios-${uf}.topo.json`), munis),
+    ];
+    expect(checks.map((c) => c.level)).toEqual(["ok", "ok"]);
   });
 });

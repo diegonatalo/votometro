@@ -1,8 +1,10 @@
-import { BU_PUBLISHED, EXPECTED, UFS } from "./meta";
+import { BU_PUBLISHED, EXPECTED, MUNIS_WITHOUT_GEO, UFS } from "./meta";
 import { indexMatches } from "./municipality-index";
 import { CUTOFF_MIN } from "./overtime-cutoff";
 import { sumUp, winner } from "./stats";
-import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, SourceKind, SourcesFile, StatesFile, Tally } from "@/types";
+import type { GeometryCollection, Topology } from "topojson-specification";
+import type { MunicipalitiesFile, MunicipalityIndexFile, MunicipalityTuple, NationalFile, OvertimeFile, OvertimeGroup, Round1Row, SourceKind, SourcesFile, StatesFile, Tally } from "@/types";
+import { tallyFromTuple } from "@/types";
 
 export type Check = {
   level: "ok" | "error" | "info";
@@ -11,6 +13,7 @@ export type Check = {
 
 const eq = (a: number, b: number) => a === b;
 const n = (x: number) => x.toLocaleString("pt-BR");
+const TALLY_KEYS = ["lula", "flavio", "blank", "nullVotes", "eligible", "turnout", "abstentions", "notInstalled", "sections", "countedSections"] as const satisfies readonly (keyof Tally)[];
 
 /** Caminho público da foto de um candidato: o `sqcand` do TSE, só dígitos. */
 export const CANDIDATE_PHOTO = /^\/img\/candidatos\/\d{1,15}\.jpeg$/;
@@ -35,6 +38,17 @@ export function validateAll(national: NationalFile, states: StatesFile, munis: M
   check(eq(national.abroad.lula, EXPECTED.abroad.lula) && eq(national.abroad.flavio, EXPECTED.abroad.flavio), `Exterior: Lula ${n(EXPECTED.abroad.lula)} / Flávio ${n(EXPECTED.abroad.flavio)}`, `Exterior ${n(national.abroad.lula)}/${n(national.abroad.flavio)} ≠ ${n(EXPECTED.abroad.lula)}/${n(EXPECTED.abroad.flavio)}`);
   check(national.round1.national.lula === EXPECTED.round1.lula && national.round1.national.flavio === EXPECTED.round1.flavio, "1º turno: Lula 53.879.538 / Flávio 56.104.503", `1º turno ${n(national.round1.national.lula)}/${n(national.round1.national.flavio)} diverge do esperado`);
 
+  const r1 = national.round1;
+  const r1Rows = [...Object.values(r1.states), r1.abroad];
+  const r1Keys = ["lula", "flavio", "others", "blank", "nullVotes", "eligible", "turnout"] as const satisfies readonly (keyof Round1Row)[];
+  const r1Bad = r1Keys.filter((k) => r1Rows.reduce((a, t) => a + t[k], 0) !== r1.national[k]);
+  const r1Ufs = UFS.filter((u) => !r1.states[u.uf]).map((u) => u.uf);
+  check(
+    r1Bad.length === 0 && r1Ufs.length === 0 && r1Rows.length === UFS.length + 1,
+    "1º turno: estados + exterior = nacional",
+    `1º turno: estados + exterior ≠ nacional (${[...r1Bad, ...r1Ufs.map((uf) => `falta ${uf}`)].join(", ") || "UF desconhecida"})`,
+  );
+
   const ident = (t: Tally) => t.lula + t.flavio + t.blank + t.nullVotes === t.turnout && t.eligible === t.turnout + t.abstentions + t.notInstalled;
   const bad = [...states.states, national.abroad].filter((t) => !ident(t));
   check(ident(nat) && bad.length === 0, "Identidade: válidos + brancos + nulos = comparecimento; aptos = comparecimento + abstenção + eleitores de seções não instaladas", `Identidade de contagem falhou em ${bad.length} territórios`);
@@ -44,10 +58,11 @@ export function validateAll(national: NationalFile, states: StatesFile, munis: M
   let ufsBad = 0;
   for (const e of states.states) {
     const ms = munis.rows.filter((r) => r[2] === e.uf);
-    const s = ms.reduce((a, r) => ({ l: a.l + r[3], f: a.f + r[4], b: a.b + r[5], nu: a.nu + r[6], ap: a.ap + r[7], c: a.c + r[8] }), { l: 0, f: 0, b: 0, nu: 0, ap: 0, c: 0 });
-    if (s.l !== e.lula || s.f !== e.flavio || s.b !== e.blank || s.nu !== e.nullVotes || s.ap !== e.eligible || s.c !== e.turnout) {
+    const s = sumUp(ms.map(tallyFromTuple));
+    const badKeys = TALLY_KEYS.filter((k) => s[k] !== e[k]);
+    if (badKeys.length > 0) {
       ufsBad++;
-      out.push({ level: "error", text: `${e.uf}: soma dos ${ms.length} municípios (Lula ${n(s.l)}, Flávio ${n(s.f)}) ≠ total da UF (Lula ${n(e.lula)}, Flávio ${n(e.flavio)})` });
+      out.push({ level: "error", text: `${e.uf}: soma dos ${ms.length} municípios ≠ total da UF (${badKeys.map((k) => `${k}: ${n(s[k])} ≠ ${n(e[k])}`).join(", ")})` });
     }
   }
   if (ufsBad === 0) out.push({ level: "ok", text: `Soma dos municípios = total de cada UF (27 UFs, ${n(munis.rows.length)} municípios)` });
@@ -236,6 +251,55 @@ export function validateMunicipalityIndex(index: MunicipalityIndexFile, munis: M
   return indexMatches(index, munis)
     ? { level: "ok", text: `Índice da busca = municipios.json (${n(index.rows.length)} municípios)` }
     : { level: "error", text: "municipios-index.json diverge de municipios.json (rode pnpm build-data)" };
+}
+
+/**
+ * Os arquivos que o mapa lê ao abrir um estado (`municipios-UF.json`) são cópias de `municipios.json`, o arquivo
+ * conferido contra os totais: os mesmos municípios, na mesma ordem, com os mesmos números e a mesma referência.
+ */
+export function validateStateMunicipalities(byUf: Record<string, MunicipalitiesFile>, munis: MunicipalitiesFile): Check[] {
+  const meta = JSON.stringify(munis.meta);
+  const bad = UFS.filter(({ uf }) => {
+    const file = byUf[uf];
+    const expected = munis.rows.filter((r) => r[2] === uf);
+    return !file || JSON.stringify(file.meta) !== meta || JSON.stringify(file.rows) !== JSON.stringify(expected);
+  }).map((u) => u.uf);
+  return [
+    bad.length === 0
+      ? { level: "ok", text: "Municípios por estado (municipios-UF.json) = municipios.json nas 27 UFs" }
+      : { level: "error", text: `municipios-UF.json diverge de municipios.json em ${bad.join(", ")} (rode pnpm build-data)` },
+  ];
+}
+
+/** Ids das áreas desenhadas numa malha; as sem geometria não contam, porque não aparecem no mapa. */
+const drawnIds = (topo: Topology | undefined, name: string): string[] => {
+  const collection = topo?.objects[name] as GeometryCollection<{ id: string }> | undefined;
+  return (collection?.geometries ?? []).filter((g) => "arcs" in g && g.arcs.length > 0).map((g) => String(g.properties && "id" in g.properties ? g.properties.id : g.id));
+};
+
+/**
+ * As malhas têm exatamente as áreas dos dados: os 27 estados e, por UF, os municípios de `municipios.json`.
+ * Só pode faltar quem está em `MUNIS_WITHOUT_GEO`.
+ */
+export function validateGeo(statesTopo: Topology, muniTopos: Record<string, Topology>, munis: MunicipalitiesFile): Check[] {
+  const compare = (label: string, ids: string[], expected: string[], allowed: readonly string[] = []): string | null => {
+    const have = new Set(ids);
+    const want = new Set(expected);
+    const missing = expected.filter((id) => !have.has(id) && !allowed.includes(id));
+    const extra = ids.filter((id) => !want.has(id));
+    const repeated = ids.length - have.size;
+    if (missing.length === 0 && extra.length === 0 && repeated === 0) return null;
+    const list = (what: string, codes: string[]) => (codes.length > 0 ? [`${what} ${codes.slice(0, 5).join(", ")}${codes.length > 5 ? "…" : ""}`] : []);
+    return `${label}: ${[...list("falta", missing), ...list("sobra", extra), ...(repeated > 0 ? [`${repeated} repetido(s)`] : [])].join("; ")}`;
+  };
+  const problems = [
+    compare("estados", drawnIds(statesTopo, "estados"), UFS.map((u) => u.uf)),
+    ...UFS.map(({ uf }) =>
+      compare(uf, drawnIds(muniTopos[uf], "municipios"), munis.rows.filter((r) => r[2] === uf).map((r) => r[0]), MUNIS_WITHOUT_GEO),
+    ),
+  ].filter((p) => p !== null);
+  if (problems.length > 0) return problems.map((p) => ({ level: "error", text: `Malha ${p}` }));
+  return [{ level: "ok", text: "Malhas do mapa: os 27 estados e os municípios de cada um (exceto os que o IBGE não desenha)" }];
 }
 
 const SOURCE_KINDS: readonly SourceKind[] = ["tse-resultados", "tse-catalogo", "tse-boletim-de-urna", "tse-foto", "ibge-malha"];
