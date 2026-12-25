@@ -609,7 +609,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
               </div>
               <div className="mx-auto mt-4 flex max-w-[860px] flex-wrap items-end justify-between gap-4">
                 <Legend />
-                <p className="max-w-xs text-xs text-ink-3">Arraste para mover; use + e − ou Ctrl + rolagem para ampliar.</p>
+                <p className="max-w-xs text-xs text-ink-3">Arraste para mover; use + e − ou Ctrl + rolagem para ampliar. Depois de clicar no mapa, a rolagem sozinha também amplia, até o ponteiro sair dele.</p>
               </div>
               <p className="sr-only" aria-live="polite">{announce}</p>
             </>
