@@ -599,6 +599,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
 
         <MapPanel
           entity={entity}
+          uf={sel.uf ?? undefined}
           candidates={candidates}
           municipalities={sel.uf ? bundle?.byUf.get(sel.uf) ?? null : null}
           munisLoading={!bundle && !munisFailed}
