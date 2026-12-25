@@ -15,7 +15,10 @@ export const VOTING_HOURS = 9;
 /** Limiares (min) da distribuição de atrasos publicada em `thresholds`. */
 export const THRESHOLDS = [1, 5, 15, 30, 60];
 
-/** Seção lida do BU: horários em minutos do dia (hora local da urna), `NaN` quando o BU não traz o horário. */
+/**
+ * Seção lida do BU: horários em minutos desde a 0h do dia da abertura (hora local da urna), `NaN` quando o BU
+ * não traz o horário. Um encerramento depois da meia-noite passa de 1.440.
+ */
 export type BuSection = {
   mun: string;
   opens: number;
@@ -47,6 +50,28 @@ export function minutesOfDay(s: string | undefined): number {
   if (!s || s.length < 16) return NaN;
   return Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16)) + Number(s.slice(17, 19) || 0) / 60;
 }
+
+const DAY_MIN = 24 * 60;
+
+/** Dia do calendário (em dias corridos) de "2026-10-25 …" ou "25/10/2026 …"; `NaN` sem uma data nesses formatos. */
+function dayNumber(s: string | undefined): number {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? "");
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s ?? "");
+  const [y, m, d] = iso ? iso.slice(1).map(Number) : br ? br.slice(1).map(Number).reverse() : [];
+  return y === undefined || m === undefined || d === undefined ? NaN : Date.UTC(y, m - 1, d) / (DAY_MIN * 60_000);
+}
+
+/**
+ * Minutos do encerramento contados da 0h do dia da abertura: 00:20 do dia seguinte são 1.460, não 20. Sem a data
+ * da abertura, ou com um encerramento datado de antes dela, não há virada de dia a contar: vale só a hora.
+ */
+export function closingMinutes(opens: string | undefined, closes: string | undefined): number {
+  const days = dayNumber(closes) - dayNumber(opens);
+  return minutesOfDay(closes) + (days > 0 ? days * DAY_MIN : 0);
+}
+
+/** A seção encerrou depois da meia-noite do dia em que abriu. */
+export const closesNextDay = (closes: number): boolean => closes >= DAY_MIN;
 
 /** A hora com mais seções. `sort` é estável: em empate, a primeira hora inserida no Map continua na frente. */
 const modeOf = (count: Map<number, number>): number => [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];

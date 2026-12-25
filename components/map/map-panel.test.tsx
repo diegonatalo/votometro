@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Municipality, Tally } from "@/types";
 import { MapPanel } from "./map-panel";
+import { Tooltip } from "./tooltip";
 
 const tally: Tally = {
   lula: 60,
@@ -19,17 +20,22 @@ const tally: Tally = {
 
 const muni = (ibge: string, name: string): Municipality => ({ ...tally, ibge, name, uf: "MG" });
 
-const renderPanel = () =>
-  render(
-    <MapPanel
-      entity={{ kind: "uf", name: "Minas Gerais", tally }}
-      candidates={[]}
-      municipalities={[muni("1", "Belo Horizonte"), muni("2", "Betim"), muni("3", "Contagem")]}
-      munisLoading={false}
-      onBack={vi.fn()}
-      onPickMuni={vi.fn()}
-    />,
-  );
+const MG = [muni("1", "Belo Horizonte"), muni("2", "Betim"), muni("3", "Contagem")];
+const BA = [muni("4", "Ilhéus"), muni("5", "Salvador")];
+
+const Panel = ({ uf = "MG", kind = "uf" }: { uf?: string; kind?: "uf" | "mun" }) => (
+  <MapPanel
+    entity={{ kind, name: uf, tally }}
+    uf={uf}
+    candidates={[]}
+    municipalities={uf === "MG" ? MG : BA}
+    munisLoading={false}
+    onBack={vi.fn()}
+    onPickMuni={vi.fn()}
+  />
+);
+const renderPanel = () => render(<Panel />);
+const listed = () => within(screen.getByRole("list", { name: "Lista de municípios" })).getAllByRole("button").map((b) => b.querySelector("span")!.textContent);
 
 describe("MapPanel", () => {
   it("anuncia quantos municípios o filtro achou numa região que já existe", async () => {
@@ -42,5 +48,43 @@ describe("MapPanel", () => {
 
     await userEvent.type(screen.getByLabelText("Filtrar municípios"), "zzzz");
     expect(status).toHaveTextContent("Nenhum município encontrado.");
+  });
+
+  it("ao abrir outro estado, o filtro sai e a ordem escolhida fica", async () => {
+    const { rerender } = renderPanel();
+    await userEvent.selectOptions(screen.getByLabelText("Ordenar municípios"), "votes");
+    await userEvent.type(screen.getByLabelText("Filtrar municípios"), "beti");
+    expect(listed()).toEqual(["Betim"]);
+
+    rerender(<Panel uf="BA" />);
+    expect(screen.getByLabelText("Filtrar municípios")).toHaveValue("");
+    expect(listed()).toEqual(["Ilhéus", "Salvador"]);
+    expect(screen.getByLabelText("Ordenar municípios")).toHaveValue("votes");
+  });
+
+  it("escolher um município do mesmo estado mantém o filtro", async () => {
+    const { rerender } = renderPanel();
+    await userEvent.type(screen.getByLabelText("Filtrar municípios"), "beti");
+    rerender(<Panel kind="mun" />);
+    expect(screen.getByLabelText("Filtrar municípios")).toHaveValue("beti");
+    expect(listed()).toEqual(["Betim"]);
+  });
+
+  it("diz a base de cada percentual", () => {
+    renderPanel();
+    expect(
+      screen.getByText(
+        "Percentuais: candidatos e diferença sobre os votos válidos; brancos e nulos sobre o comparecimento; abstenção e comparecimento sobre os eleitores aptos.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Tooltip", () => {
+  it("diz a base de cada percentual", () => {
+    render(<Tooltip info={{ name: "Bahia", tally, x: 0, y: 0 }} width={800} height={800} />);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Participação: 87,50% dos aptos");
+    expect(tip).toHaveTextContent("Votos e margem: % dos válidos");
   });
 });

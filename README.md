@@ -84,7 +84,7 @@ Mapa por estado e município, comparação com o 1º turno, voto no exterior e f
 | **Dados** | Tudo que aparece na tela sai de `public/data/*.json`, gerado por `pnpm build-data`. Nenhum número é digitado à mão. |
 | **Percentuais** | Calculados sobre os votos válidos (sem brancos e nulos), com os dois candidatos no mesmo formato. |
 | **Cor do mapa** | Vermelho para Lula à frente, azul para Flávio Bolsonaro à frente, em 4 faixas pelo percentual do mais votado: 50–55%, 55–60%, 60–70% e 70% ou mais. |
-| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência, se as contas de comparecimento e abstenção não fecharem ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
+| **Validação** | O build falha se estados + exterior ≠ total nacional, se os totais fugirem dos valores de referência, se as contas de comparecimento e abstenção não fecharem, se o 1º turno ou a soma dos municípios não bater, se um arquivo por estado (números ou malha) divergir de `municipios.json` ou se os Boletins de Urna do painel das 17h não somarem o total sem o exterior, UF a UF. |
 | **Fonte e horário** | Cada seção mostra “Fonte: TSE”, o arquivo de origem e a data/hora de referência do arquivo. |
 | **Seções após as 17h** | O Boletim de Urna traz a hora de abertura e de encerramento de cada seção, mas não a hora de cada voto. Por isso o painel mede as **seções** que encerraram mais de 15 minutos depois das 17h (Brasília), nunca “votos depois das 17h”. O fim do horário de cada município é a hora de abertura mais comum das urnas dele mais nove horas; quando essa hora difere da mais comum no estado, o painel avisa e a validação lista os municípios. |
 
@@ -95,11 +95,11 @@ Mapa por estado e município, comparação com o 1º turno, voto no exterior e f
 
 ## Rodando localmente
 
-Requer [Node.js](https://nodejs.org) e [pnpm](https://pnpm.io).
+Requer [Node.js](https://nodejs.org) 24 ou mais novo e [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (leva alguns minutos)
+pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (sem cache, 20 minutos ou mais)
 pnpm dev          # http://localhost:3000
 ```
 
@@ -120,6 +120,9 @@ Os arquivos de `public/data` já estão no projeto, então você pode pular o `b
 > [!NOTE]
 > Não rode `pnpm build` com o servidor de desenvolvimento ligado. Os dois usam a pasta `.next` e o
 > servidor quebra. Se acontecer, pare o servidor, apague `.next` e inicie de novo.
+
+Sem cache, o `build-data` faz mais de 5.600 pedidos ao TSE, com 200 ms entre eles, e baixa cerca de 165 MB, quase
+tudo dos Boletins de Urna. Só o intervalo entre os pedidos soma quase 19 minutos: o script não travou.
 
 O TSE responde `429` quando recebe pedidos demais. O script espaça as requisições, pausa sozinho e guarda
 cada resposta em `.cache/tse` (e os Boletins de Urna em `.cache/bu`). O cache vale por 7 dias; depois disso o
@@ -158,7 +161,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro, no computador e a 320 px. Também conferem as três telas a 320 px sem rolagem lateral e o foco no mapa e sob o cabeçalho fixo. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
+Eles abrem cada página sem erros no console, seguem o botão da landing até o app, conferem o tema depois de recarregar (e o print da landing no tema escolhido), o skip link e o menu de seções, e a 404, e passam o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) na landing, no app e na 404, nos temas claro e escuro, no computador e a 320 px. Também conferem as três telas a 320 px sem rolagem lateral, os percentuais do topo entre 640 e 1024 px e o foco no mapa e sob o cabeçalho fixo. Os prints da landing (`public/landing/`) e deste README (`docs/screenshots/`) saem de `SCREENSHOTS=1 pnpm test:e2e e2e/screenshots.spec.ts`.
 
 ## Estrutura
 

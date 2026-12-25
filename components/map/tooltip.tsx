@@ -10,6 +10,9 @@ export type TooltipInfo = {
   y: number;
 };
 
+/** Altura da caixa com folga, para ela não sair por baixo do mapa. */
+const HEIGHT = 230;
+
 type Props = {
   info: TooltipInfo | null;
   width: number;
@@ -27,7 +30,7 @@ export const Tooltip = ({ info, width, height }: Props) => {
   ].sort((a, b) => b.votes - a.votes);
   const W = 244;
   const left = info.x + 16 + W > width ? Math.max(4, info.x - W - 12) : info.x + 16;
-  const top = Math.min(Math.max(4, info.y - 12), Math.max(4, height - 150));
+  const top = Math.min(Math.max(4, info.y - 12), Math.max(4, height - HEIGHT));
   return (
     <div
       role="tooltip"
@@ -52,7 +55,9 @@ export const Tooltip = ({ info, width, height }: Props) => {
       <p className="font-data mt-2.5 border-t border-current/20 pt-2 text-[0.7rem] leading-relaxed opacity-75">
         Margem: {fmtInt(Math.abs(m))} votos ({fmtPct(Math.abs(marginPp(t)))})
         <br />
-        Participação: {fmtPct(turnoutPct(t))}
+        Participação: {fmtPct(turnoutPct(t))} dos aptos
+        <br />
+        Votos e margem: % dos válidos
       </p>
     </div>
   );

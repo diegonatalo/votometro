@@ -51,6 +51,12 @@ export const EXPECTED = {
 } as const;
 
 /**
+ * Municípios com resultado no TSE e sem polígono na malha do IBGE: Boa Esperança do Norte (MT).
+ * Qualquer outro que falte numa malha é erro na validação.
+ */
+export const MUNIS_WITHOUT_GEO: readonly string[] = ["5101837"];
+
+/**
  * O TSE publicou os Boletins de Urna do 2º turno nos dados abertos em 27/10/2026. Com isso, um
  * `overtime.json` "indisponível" deixa de ser um estado legítimo: é falha da ingestão, e a validação o recusa.
  */

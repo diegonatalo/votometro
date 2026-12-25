@@ -17,6 +17,8 @@ export type PanelEntity = {
 
 type Props = {
   entity: PanelEntity;
+  /** Estado aberto no mapa (também quando `entity` é um município dele). */
+  uf?: string;
   candidates: Candidate[];
   municipalities: Municipality[] | null;
   munisLoading: boolean;
@@ -37,13 +39,19 @@ const Row = ({ k, v }: { k: string; v: string }) => {
   );
 };
 
-export const MapPanel = ({ entity, candidates, municipalities, munisLoading, munisFailed = false, selectedIbge, onBack, onPickMuni, onBackToUf }: Props) => {
+export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading, munisFailed = false, selectedIbge, onBack, onPickMuni, onBackToUf }: Props) => {
   const t = entity.tally;
   const p = validPct(t);
   const m = voteMargin(t);
   const sortId = useId();
   const filterId = useId();
   const [filter, setFilter] = useState("");
+  const [filterUf, setFilterUf] = useState(uf);
+  // Outro estado começa com a lista inteira: o filtro do anterior pareceria falta de dados.
+  if (uf !== filterUf) {
+    setFilterUf(uf);
+    setFilter("");
+  }
   const [sort, setSort] = useState<"name" | "margin" | "votes">("name");
 
   const lead = [
@@ -111,6 +119,9 @@ export const MapPanel = ({ entity, candidates, municipalities, munisLoading, mun
         {t.notInstalled > 0 ? <Row k="Em seções não instaladas" v={fmtInt(t.notInstalled)} /> : null}
         <Row k="Seções totalizadas" v={`${fmtInt(t.countedSections)} de ${fmtInt(t.sections)}`} />
       </dl>
+      <p className="mt-3 text-xs text-ink-3">
+        Percentuais: candidatos e diferença sobre os votos válidos; brancos e nulos sobre o comparecimento; abstenção e comparecimento sobre os eleitores aptos.
+      </p>
 
       {entity.kind !== "br" ? (
         <div className="mt-4 flex min-h-0 flex-1 flex-col">

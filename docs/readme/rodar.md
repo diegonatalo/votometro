@@ -1,8 +1,8 @@
-Requer [Node.js](https://nodejs.org) e [pnpm](https://pnpm.io).
+Requer [Node.js](https://nodejs.org) 24 ou mais novo e [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (leva alguns minutos)
+pnpm build-data   # baixa TSE + IBGE, valida os totais e só então grava public/data (sem cache, 20 minutos ou mais)
 pnpm dev          # http://localhost:3000
 ```
 
@@ -23,6 +23,9 @@ Os arquivos de `public/data` já estão no projeto, então você pode pular o `b
 > [!NOTE]
 > Não rode `pnpm build` com o servidor de desenvolvimento ligado. Os dois usam a pasta `.next` e o
 > servidor quebra. Se acontecer, pare o servidor, apague `.next` e inicie de novo.
+
+Sem cache, o `build-data` faz mais de 5.600 pedidos ao TSE, com 200 ms entre eles, e baixa cerca de 165 MB, quase
+tudo dos Boletins de Urna. Só o intervalo entre os pedidos soma quase 19 minutos: o script não travou.
 
 O TSE responde `429` quando recebe pedidos demais. O script espaça as requisições, pausa sozinho e guarda
 cada resposta em `.cache/tse` (e os Boletins de Urna em `.cache/bu`). O cache vale por 7 dias; depois disso o

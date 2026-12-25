@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import type { Topology } from "topojson-specification";
 import { colorForPctLula, NEUTRAL_FILL } from "@/lib/colors";
 import { fmtInt, fmtPct } from "@/lib/format";
-import { BASE, buildMuniShapes, buildStateShapes, GridIndex, makeProjection, featuresOf, type MuniShape } from "@/lib/map-geo";
+import { BASE, buildMuniShapes, buildStateShapes, GridIndex, makeProjection, featuresOf, type MuniShape, type StateShape } from "@/lib/map-geo";
 import { validPct } from "@/lib/stats";
 import { fromIndexRow } from "@/lib/municipality-index";
 import { tallyFromTuple, type State, type Municipality, type MunicipalitiesFile, type MunicipalityIndexFile, type MunicipalityName, type SourceMeta, type Tally } from "@/types";
@@ -62,6 +62,8 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const tRef = useRef<ZoomTransform>(zoomIdentity);
+  /** Para onde a animação em curso leva o mapa; `null` com o mapa parado. */
+  const goalRef = useRef<ZoomTransform | null>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const rafDraw = useRef(0);
   const rafAnim = useRef(0);
@@ -290,7 +292,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
   }, [applyTransform, scheduleDraw]);
 
   const animateTo = useCallback(
-    (target: { k: number; x: number; y: number }) => {
+    (target: { k: number; x: number; y: number }, onEnd?: () => void) => {
       const svg = svgRef.current;
       const z = zoomRef.current;
       if (!svg || !z) return;
@@ -298,9 +300,12 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
       const sel0 = select(svg);
       const to = zoomIdentity.translate(target.x, target.y).scale(target.k);
       if (reducedMotion()) {
+        goalRef.current = null;
         sel0.call(z.transform, to);
+        onEnd?.();
         return;
       }
+      goalRef.current = to;
       const f = tRef.current;
       const a: [number, number, number] = [(BASE / 2 - f.x) / f.k, (BASE / 2 - f.y) / f.k, BASE / f.k];
       const bv: [number, number, number] = [(BASE / 2 - target.x) / target.k, (BASE / 2 - target.y) / target.k, BASE / target.k];
@@ -314,6 +319,10 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
         const kk = BASE / w;
         sel0.call(z.transform, zoomIdentity.translate(BASE / 2 - cx * kk, BASE / 2 - cy * kk).scale(kk));
         if (p < 1) rafAnim.current = requestAnimationFrame(tick);
+        else {
+          goalRef.current = null;
+          onEnd?.();
+        }
       };
       rafAnim.current = requestAnimationFrame(tick);
     },
@@ -442,6 +451,28 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
     }
   };
 
+  /**
+   * O foco do teclado nunca fica num estado fora da vista: o mapa vai até ele. O estado aberto só precisa
+   * cruzar a vista, para voltar a ele não desfazer a aproximação num município. A dica diz qual é o estado
+   * quando o painel mostra outro lugar.
+   */
+  const onStateFocus = (el: SVGPathElement, s: StateShape) => {
+    const isOpen = sel.uf === s.uf;
+    const showTip = () => {
+      const sv = svgRef.current?.getBoundingClientRect();
+      if (!sv || isOpen || document.activeElement !== el) return;
+      const sc = Math.min(sv.width, sv.height) / BASE;
+      const T = tRef.current;
+      setHover({ kind: "uf", id: s.uf, x: (s.centroid[0] * T.k + T.x) * sc + (sv.width - BASE * sc) / 2, y: (s.centroid[1] * T.k + T.y) * sc });
+    };
+    const T = goalRef.current ?? tRef.current;
+    const [[x0, y0], [x1, y1]] = isOpen ? s.bounds : [s.centroid, s.centroid];
+    const inView = x1 * T.k + T.x > 0 && x0 * T.k + T.x < BASE && y1 * T.k + T.y > 0 && y0 * T.k + T.y < BASE;
+    // o clique também foca, mas num estado que a pessoa já está vendo
+    if (!inView && el.matches(":focus-visible")) animateTo(fitBounds(s.bounds, 0.88), showTip);
+    else showTip();
+  };
+
   const onStateKey = (e: KeyboardEvent<SVGPathElement>, uf: string) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -519,7 +550,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                   className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
                   style={{ touchAction: "pan-y" }}
                   role="group"
-                  aria-label="Mapa do Brasil com o resultado do 2º turno. Use Tab e as setas para percorrer os estados e Enter para abrir."
+                  aria-label="Mapa do Brasil com o resultado do 2º turno. Use Tab e as setas para percorrer os estados, Enter para abrir e Esc para voltar ao Brasil."
                   onPointerMove={onPointerMove}
                   onClick={onClick}
                 >
@@ -536,19 +567,12 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                           d={s.d}
                           data-uf={s.uf}
                           className="map-state outline-offset-0"
-                          tabIndex={0}
+                          // com um estado aberto, o Tab para só nele; as setas vão aos outros
+                          tabIndex={!sel.uf || selected ? 0 : -1}
                           role="button"
                           aria-label={e ? `${e.name}: Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)}` : s.uf}
                           onKeyDown={(ev) => onStateKey(ev, s.uf)}
-                          onFocus={() => {
-                            const c = containerRef.current?.getBoundingClientRect();
-                            const sv = svgRef.current?.getBoundingClientRect();
-                            if (c && sv && !sel.uf) {
-                              const sc = Math.min(sv.width, sv.height) / BASE;
-                              const T = tRef.current;
-                              setHover({ kind: "uf", id: s.uf, x: (s.centroid[0] * T.k + T.x) * sc + (sv.width - BASE * sc) / 2, y: (s.centroid[1] * T.k + T.y) * sc });
-                            }
-                          }}
+                          onFocus={(ev) => onStateFocus(ev.currentTarget, s)}
                           onBlur={() => setHover(null)}
                           fill={hideFill ? "none" : colorForPctLula(p.lula, theme)}
                           fillOpacity={dim ? 0.32 : 1}
@@ -599,6 +623,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
 
         <MapPanel
           entity={entity}
+          uf={sel.uf ?? undefined}
           candidates={candidates}
           municipalities={sel.uf ? bundle?.byUf.get(sel.uf) ?? null : null}
           munisLoading={!bundle && !munisFailed}

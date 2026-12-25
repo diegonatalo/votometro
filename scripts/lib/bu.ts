@@ -1,6 +1,6 @@
 import path from "node:path";
 import { BU_PUBLISHED } from "@/lib/meta";
-import { minutesOfDay, splitCsv, type BuSection } from "@/lib/overtime-cutoff";
+import { closingMinutes, minutesOfDay, splitCsv, type BuSection } from "@/lib/overtime-cutoff";
 import type { OvertimeFile } from "@/types";
 import { toCount } from "./tse";
 
@@ -129,7 +129,7 @@ export function addBuRow(secs: Map<string, BuSection>, header: BuHeader, line: s
     s = {
       mun: g("CD_MUNICIPIO"),
       opens: minutesOfDay(g("DT_ABERTURA")),
-      closes: minutesOfDay(g("DT_ENCERRAMENTO")),
+      closes: closingMinutes(g("DT_ABERTURA"), g("DT_ENCERRAMENTO")),
       turnout: toCount(g("QT_COMPARECIMENTO"), `QT_COMPARECIMENTO da seção ${key}`),
       lula: 0,
       flavio: 0,
