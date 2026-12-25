@@ -48,7 +48,7 @@ test.describe("320×640 sem rolagem horizontal", () => {
 
 // Entre o celular e o computador, os dois percentuais do topo dividem a linha: cada um cabe na sua coluna.
 test.describe("larguras intermediárias em /app", () => {
-  for (const width of [640, 768, 800, 820, 875, 1024]) {
+  for (const width of [640, 768, 800, 820, 875, 1024, 1280]) {
     test(`${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/app");
