@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { binIndex, colorForPctLula, cssVarForPctLula, legendBins, NEUTRAL_FILL, TIE_FILL, type ThemeName } from "@/lib/colors";
 
@@ -83,22 +84,41 @@ describe("cssVarForPctLula", () => {
   });
 });
 
-describe("faixas mais fracas no tema claro", () => {
+describe("contraste das áreas do mapa", () => {
+  const CARD: Record<ThemeName, string> = { light: "#ffffff", dark: "#14171d" };
   const luminance = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   };
   const contrast = (a: string, b: string) => {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi! + 0.05) / (lo! + 0.05);
   };
-  const weakest = legendBins("light").filter((b) => b.label === "50–55%").map((b) => b.color);
 
-  it("se distinguem da cor de área sem votos e do fundo", () => {
-    expect(weakest).toHaveLength(2);
-    for (const color of weakest) {
-      expect(contrast(color, NEUTRAL_FILL.light), color).toBeGreaterThan(1.15);
-      expect(contrast(color, "#f6f5f1"), color).toBeGreaterThan(1.4);
+  it.each(themes)("toda faixa e o empate têm 3:1 contra o cartão (tema %s)", (theme) => {
+    for (const color of [...legendBins(theme).map((b) => b.color), TIE_FILL[theme]]) {
+      expect(contrast(color, CARD[theme]), color).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(themes)("faixas vizinhas do mesmo lado não se confundem (tema %s)", (theme) => {
+    const colors = legendBins(theme).map((b) => b.color);
+    for (const side of [colors.slice(0, 4), colors.slice(4)]) {
+      for (let i = 0; i < 3; i++) expect(contrast(side[i]!, side[i + 1]!), side[i]).toBeGreaterThan(1.35);
+    }
+  });
+
+  it("o globals.css usa as mesmas cores", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+    const [light, dark] = [css.slice(css.indexOf(":root {"), css.indexOf(".dark {")), css.slice(css.indexOf(".dark {"))];
+    for (const [theme, block] of [["light", light], ["dark", dark]] as const) {
+      const [l4, l3, l2, l1, f1, f2, f3, f4] = legendBins(theme).map((b) => b.color);
+      for (const [name, color] of Object.entries({ l1, l2, l3, l4, f1, f2, f3, f4, tie: TIE_FILL[theme] })) {
+        expect(block, `${theme} --${name}`).toContain(`--${name}: ${color};`);
+      }
+      expect(block).toContain(`--surface: ${CARD[theme]};`);
     }
   });
 });

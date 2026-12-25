@@ -10,14 +10,15 @@ export const BIN_EDGES = [50, 55, 60, 70] as const;
 /** Rótulos das faixas, da mais fraca à mais forte. */
 export const BIN_LABELS = ["50–55%", "55–60%", "60–70%", "70% ou mais"] as const;
 
+/** Toda faixa tem 3:1 ou mais contra o cartão do mapa, e as vizinhas se distinguem também com daltonismo. */
 const BINS: Record<ThemeName, Record<Leader, readonly [string, string, string, string]>> = {
   light: {
-    lula: ["#eeb9ac", "#e9998a", "#d45a42", "#a82a17"],
-    flavio: ["#bccaee", "#9db3e6", "#5577c9", "#1d3c91"],
+    lula: ["#e0745f", "#ce4b35", "#ae2b16", "#7d1605"],
+    flavio: ["#7791d8", "#5173cb", "#3457b2", "#19398a"],
   },
   dark: {
-    lula: ["#4a2620", "#7a3627", "#c24e36", "#ff8a70"],
-    flavio: ["#1d2846", "#2c4382", "#4a6dd2", "#8fb0ff"],
+    lula: ["#a44d39", "#d2573f", "#f4765d", "#fea997"],
+    flavio: ["#4664ad", "#537bd8", "#749aed", "#a3bffa"],
   },
 };
 
@@ -25,7 +26,7 @@ const BINS: Record<ThemeName, Record<Leader, readonly [string, string, string, s
 export const NEUTRAL_FILL: Record<ThemeName, string> = { light: "#dcd9d1", dark: "#2a2e37" };
 
 /** Cor de empate (mesmo número de votos): cinza neutro, diferente de "sem votos" e das faixas dos candidatos. */
-export const TIE_FILL: Record<ThemeName, string> = { light: "#a29d92", dark: "#5c6270" };
+export const TIE_FILL: Record<ThemeName, string> = { light: "#908e86", dark: "#6f727a" };
 
 /** Votos iguais dão exatamente 50% (x / 2x é exato em ponto flutuante). */
 const isTie = (pctLula: number): boolean => pctLula === 50;
