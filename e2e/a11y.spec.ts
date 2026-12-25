@@ -46,6 +46,25 @@ test.describe("320×640 sem rolagem horizontal", () => {
   }
 });
 
+// Entre o celular e o computador, os dois percentuais do topo dividem a linha: cada um cabe na sua coluna.
+test.describe("larguras intermediárias em /app", () => {
+  for (const width of [640, 768, 800, 820, 875, 1024]) {
+    test(`${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/app");
+      await expect(title(page, /Presidente, 2º turno/)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectNoHorizontalScroll(page);
+      const numbers = page.getByRole("region", { name: "Presidente, 2º turno" }).getByRole("article").locator("p.font-display");
+      await expect(numbers).toHaveCount(2);
+      for (const number of await numbers.all()) {
+        const { text, box } = await number.evaluate((el) => ({ text: el.scrollWidth, box: el.clientWidth }));
+        expect(text, `largura do percentual em ${width} px`).toBeLessThanOrEqual(box);
+      }
+    });
+  }
+});
+
 test.describe("foco", () => {
   test("a landing começa pelo Pular para o conteúdo", async ({ page }) => {
     await page.goto("/");
@@ -64,6 +83,44 @@ test.describe("foco", () => {
     await page.keyboard.press("Enter");
     await expect(back).toBeHidden();
     await expect(state).toBeFocused();
+  });
+
+  test("com um estado aberto, o estado focado por Tab ou setas fica à vista no mapa", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/app");
+    await page.getByRole("button", { name: /^São Paulo: Lula/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "← Brasil" })).toBeVisible();
+
+    /** O estado com o foco e se o centro dele está dentro do mapa; `null` com o foco fora dos estados. */
+    const focused = () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        const uf = el?.getAttribute("data-uf");
+        if (!el || !uf) return null;
+        const map = el.closest("svg")!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return { uf, visible: x > map.left && x < map.right && y > map.top && y < map.bottom };
+      });
+
+    // o Tab passa só pelo estado aberto: dele, sai do mapa
+    expect(await focused()).toEqual({ uf: "SP", visible: true });
+    await page.keyboard.press("Tab");
+    expect(await focused()).toBeNull();
+    await page.keyboard.press("Shift+Tab");
+    expect(await focused()).toEqual({ uf: "SP", visible: true });
+
+    // as setas vão aos outros estados, e o mapa acompanha; a dica diz qual é, já que o painel segue em São Paulo
+    for (const key of ["ArrowUp", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"]) {
+      const before = await focused();
+      await page.keyboard.press(key);
+      const now = await focused();
+      expect(now?.uf, key).not.toBe(before?.uf);
+      expect(now?.visible, `${key} → ${now?.uf}`).toBe(true);
+      await expect(page.getByRole("tooltip")).toHaveCount(now?.uf === "SP" ? 0 : 1);
+    }
   });
 
   test("no celular, o cabeçalho fixo não cobre o controle focado", async ({ page }) => {

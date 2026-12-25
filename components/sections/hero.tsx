@@ -39,7 +39,7 @@ const CandidateColumn = ({ c, votes, pct, first }: { c: Candidate; votes: number
           </p>
         </div>
       </div>
-      <p className="font-display text-[5.5rem] leading-[0.85] tracking-[-0.045em] sm:text-9xl lg:text-[9rem]" style={{ color: `var(--${c.id})` }}>
+      <p className="font-display text-[5.5rem] leading-[0.85] tracking-[-0.045em] sm:text-9xl md:text-8xl lg:text-[9rem]" style={{ color: `var(--${c.id})` }}>
         <CountUp value={pct} kind="pct" />
       </p>
       <p className="font-data text-lg">
