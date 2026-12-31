@@ -38,6 +38,32 @@ const renderPanel = () => render(<Panel />);
 const listed = () => within(screen.getByRole("list", { name: "Lista de municípios" })).getAllByRole("button").map((b) => b.querySelector("span")!.textContent);
 
 describe("MapPanel", () => {
+  it("a lista é uma parada só do Tab, e as setas andam por ela", async () => {
+    renderPanel();
+    const button = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+    await userEvent.click(screen.getByLabelText("Filtrar municípios"));
+    await userEvent.tab();
+    expect(button("Belo Horizonte")).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(button("Betim")).toHaveFocus();
+    await userEvent.keyboard("{End}{ArrowDown}");
+    expect(button("Contagem")).toHaveFocus();
+    await userEvent.tab();
+    expect(document.body).toHaveFocus();
+    // de volta, entra onde estava; se o filtro tirou esse município, entra no primeiro
+    await userEvent.tab({ shift: true });
+    expect(button("Contagem")).toHaveFocus();
+    await userEvent.type(screen.getByLabelText("Filtrar municípios"), "be");
+    await userEvent.tab();
+    expect(button("Belo Horizonte")).toHaveFocus();
+  });
+
+  it("não chama o Distrito Federal de estado", () => {
+    render(<Panel uf="DF" />);
+    expect(screen.queryByText("Estado")).toBeNull();
+    expect(screen.getByText("Unidade da federação")).toBeInTheDocument();
+  });
+
   it("anuncia quantos municípios o filtro achou numa região que já existe", async () => {
     renderPanel();
     const status = screen.getByRole("status");

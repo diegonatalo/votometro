@@ -363,7 +363,13 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
       void loadMunis(m.uf).then((b) => {
         const idx = b?.shapeIdx.get(m.ibge);
         const shape = idx !== undefined ? b?.shapes[idx] : undefined;
-        if (shape && live.current.sel.ibge === m.ibge) animateTo(fitBounds(shape.focus, 0.22));
+        if (live.current.sel.ibge !== m.ibge) return;
+        if (shape) animateTo(fitBounds(shape.focus, 0.22));
+        // o resultado muda no painel, longe do foco de quem veio da busca
+        const tally = b?.byIbge.get(m.ibge);
+        if (!tally) return;
+        const p = validPct(tally);
+        setAnnounce(`${m.name}, ${m.uf} selecionado. Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)} dos votos válidos.`);
       });
       setAnnounce(`${m.name}, ${m.uf} selecionado.`);
     },

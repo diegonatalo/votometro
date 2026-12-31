@@ -4,6 +4,7 @@ import { toMunicipalityIndex } from "@/lib/municipality-index";
 import { validateAll, validateGeo, validateMunicipalityIndex, validateSources, validateStateMunicipalities } from "@/lib/validation";
 import type { Topology } from "topojson-specification";
 import type { Candidate, State, Tally, MunicipalityTuple, MunicipalitiesFile, NationalFile, Note, StatesFile, Round1Row } from "@/types";
+import { titleCase } from "./lib/title-case";
 import { recordedSources, recordSource, toSourcesFile } from "./lib/sources";
 import { candidateSq, ELE_T1, ELE_T2, getJson, isJpeg, parseUnit, pool, sourceMeta, toRound1, unitPath } from "./lib/tse";
 import { buildGeo } from "./build-geo";
@@ -170,15 +171,6 @@ async function main() {
   files.set(`${OUT}/sources.json`, JSON.stringify(sources));
   await writeAll(files);
   console.log(`Escritos: ${files.size} arquivos em ${OUT} (${rows.length} municípios)`);
-}
-
-function titleCase(s: string): string {
-  const small = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
-  return s
-    .toLocaleLowerCase("pt-BR")
-    .split(" ")
-    .map((w, i) => (i > 0 && small.has(w.toUpperCase()) ? w : w.replace(/(^|['\-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toLocaleUpperCase("pt-BR"))))
-    .join(" ");
 }
 
 function buildNotes(t: Tally, ext: Tally, counting: string, nMunis: number, nGeo: number, noGeo: string[]): Note[] {
