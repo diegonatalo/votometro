@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { fmtInt, fmtPct, normalize } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
 import type { Municipality, Tally } from "@/types";
@@ -45,6 +45,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
   const m = voteMargin(t);
   const sortId = useId();
   const filterId = useId();
+  const hintId = useId();
   const [filter, setFilter] = useState("");
   const [filterUf, setFilterUf] = useState(uf);
   // Outro estado começa com a lista inteira: o filtro do anterior pareceria falta de dados.
@@ -69,11 +70,25 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
     return rows;
   }, [municipalities, filter, sort]);
 
+  // A lista é uma parada só do Tab (em Minas Gerais seriam 853): dentro dela andam as setas, Home e
+  // End. O Tab entra onde o foco esteve, no município aberto ou no primeiro.
+  const [focused, setFocused] = useState<string>();
+  const stop = [focused, selectedIbge].find((ibge) => ibge && list.some((x) => x.ibge === ibge)) ?? list[0]?.ibge;
+  const moveInList = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const buttons = [...e.currentTarget.querySelectorAll("button")];
+    const at = buttons.indexOf(e.target as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    buttons[to]?.focus();
+  };
+
   return (
     <aside aria-label={`Detalhes: ${entity.name}`} className="card flex min-h-0 flex-col p-5 sm:p-7">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="section-eyebrow">{entity.kind === "br" ? "Brasil" : entity.kind === "uf" ? "Estado" : "Município"}</p>
+          <p className="section-eyebrow">{entity.kind === "br" ? "Brasil" : entity.kind === "uf" ? (uf === "DF" ? "Unidade da federação" : "Estado") : "Município"}</p>
           <h3 className="font-display mt-1.5 text-4xl leading-tight tracking-[-0.02em]">{entity.name}</h3>
           {entity.subtitle ? <p className="text-sm text-ink-3">{entity.subtitle}</p> : null}
         </div>
@@ -83,7 +98,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
             onClick={entity.kind === "mun" && onBackToUf ? onBackToUf : onBack}
             className="shrink-0 cursor-pointer rounded-full border border-line px-3.5 py-2.5 text-sm font-semibold hover:bg-surface-2"
           >
-            {entity.kind === "mun" && onBackToUf ? "← Estado" : "← Brasil"}
+            {entity.kind === "mun" && onBackToUf ? (uf === "DF" ? "← Distrito Federal" : "← Estado") : "← Brasil"}
           </button>
         ) : null}
       </div>
@@ -156,7 +171,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
           ) : munisFailed && !municipalities ? (
             <p className="mt-2 border-t border-line px-1.5 py-3 text-sm text-ink-2">A lista de municípios não carregou.</p>
           ) : (
-            <ul className="scroll-thin mt-2 max-h-72 overflow-y-auto border-t border-line" tabIndex={0} aria-label="Lista de municípios">
+            <ul className="scroll-thin mt-2 max-h-72 overflow-y-auto border-t border-line" onKeyDown={moveInList} aria-label="Lista de municípios" aria-describedby={hintId}>
               {list.map((x) => {
                 const pc = validPct(x);
                 const win = winner(x);
@@ -165,6 +180,8 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
                     <button
                       type="button"
                       onClick={() => onPickMuni(x)}
+                      onFocus={() => setFocused(x.ibge)}
+                      tabIndex={x.ibge === stop ? 0 : -1}
                       aria-current={selectedIbge === x.ibge}
                       className={`flex w-full items-center justify-between gap-2 border-b border-line px-1.5 py-1.5 text-left text-sm hover:bg-surface-2 ${selectedIbge === x.ibge ? "bg-surface-2 font-semibold" : ""}`}
                     >
@@ -180,6 +197,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
               {list.length === 0 ? <li className="px-1.5 py-3 text-sm text-ink-3">Nenhum município encontrado.</li> : null}
             </ul>
           )}
+          <p id={hintId} className="sr-only">Use as setas para andar pela lista.</p>
           {/* existe antes do filtro, para o leitor de tela anunciar o resultado sem sair do campo */}
           <p role="status" className="sr-only">
             {filter.trim() && municipalities

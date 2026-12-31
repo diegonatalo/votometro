@@ -97,3 +97,10 @@ it("a busca avisa quando o índice falha e tenta de novo", async () => {
   expect(input).toHaveFocus();
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it("pela busca, anuncia o resultado do município", async () => {
+  setup();
+  await userEvent.type(screen.getByRole("combobox", { name: "Buscar município" }), "santos");
+  await userEvent.click(await screen.findByRole("option", { name: /^Santos\s*SP/ }));
+  expect(await screen.findByText(/^Santos, SP selecionado\. Lula [\d,]+%, Flávio Bolsonaro [\d,]+% dos votos válidos\.$/)).toHaveAttribute("aria-live", "polite");
+});
