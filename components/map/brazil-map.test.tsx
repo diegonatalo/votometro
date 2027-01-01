@@ -104,3 +104,12 @@ it("pela busca, anuncia o resultado do município", async () => {
   await userEvent.click(await screen.findByRole("option", { name: /^Santos\s*SP/ }));
   expect(await screen.findByText(/^Santos, SP selecionado\. Lula [\d,]+%, Flávio Bolsonaro [\d,]+% dos votos válidos\.$/)).toHaveAttribute("aria-live", "polite");
 });
+
+it("pela busca, o empate de verdade é anunciado como empate", async () => {
+  setup();
+  await userEvent.type(screen.getByRole("combobox", { name: "Buscar município" }), "marquinho");
+  await userEvent.click(await screen.findByRole("option", { name: /^Marquinho\s*PR/ }));
+  expect(
+    await screen.findByText("Marquinho, PR selecionado. Lula 50,00%, Flávio Bolsonaro 50,00% dos votos válidos. Empate: votos iguais."),
+  ).toHaveAttribute("aria-live", "polite");
+});

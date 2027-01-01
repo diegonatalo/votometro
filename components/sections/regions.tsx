@@ -1,7 +1,7 @@
 import { fmtInt, fmtPct } from "@/lib/format";
 import { SectionTitle } from "@/components/section-title";
 import { REGIONS } from "@/lib/meta";
-import { marginPp, voteMargin, validPct, sumUp, winner } from "@/lib/stats";
+import { marginPp, voteMargin, validPct, sumUp, winner, WINNER_LABEL } from "@/lib/stats";
 import type { State, SourceMeta } from "@/types";
 import { SourceNote } from "@/components/source-note";
 import { SplitBar } from "@/components/split-bar";
@@ -59,7 +59,7 @@ export const Regions = ({ states, meta }: { states: State[]; meta: SourceMeta })
                 <span className="font-data w-16 text-[0.95rem] font-semibold text-flavio">{fmtPct(p.flavio)}</span>
               </div>
               <p className="font-data flex-[0_1_15rem] text-sm text-ink-2 sm:text-right">
-                +{fmtInt(Math.abs(m))} {m > 0 ? "Lula" : "Flávio"} <span className="text-ink-3">({fmtPct(Math.abs(marginPp(t)), 2)})</span>
+                +{fmtInt(Math.abs(m))} {WINNER_LABEL[winner(t)]} <span className="text-ink-3">({fmtPct(Math.abs(marginPp(t)), 2)})</span>
               </p>
             </li>
           );

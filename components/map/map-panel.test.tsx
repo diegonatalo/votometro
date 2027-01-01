@@ -58,6 +58,23 @@ describe("MapPanel", () => {
     expect(button("Belo Horizonte")).toHaveFocus();
   });
 
+  it("com percentuais iguais na linha, o texto diz quem ficou à frente, ou que é empate", () => {
+    const towns = [
+      { ...muni("1", "Apiacá"), lula: 2366, flavio: 2365 },
+      { ...muni("2", "Itapecerica"), lula: 7062, flavio: 7067 },
+      { ...muni("3", "Marquinho"), lula: 1530, flavio: 1530 },
+      muni("4", "Betim"),
+    ];
+    render(
+      <MapPanel entity={{ kind: "uf", name: "MG", tally }} uf="MG" candidates={[]} municipalities={towns} munisLoading={false} onBack={vi.fn()} onPickMuni={vi.fn()} />,
+    );
+    const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+    expect(row("Apiacá")).toHaveAccessibleName(/L 50,0% · F 50,0% Lula à frente por 1 voto$/);
+    expect(row("Itapecerica")).toHaveAccessibleName(/L 50,0% · F 50,0% Flávio à frente por 5 votos$/);
+    expect(row("Marquinho")).toHaveAccessibleName(/L 50,0% · F 50,0% Empate: votos iguais$/);
+    expect(row("Betim")).toHaveAccessibleName(/L 60,0% · F 40,0%$/);
+  });
+
   it("não chama o Distrito Federal de estado", () => {
     render(<Panel uf="DF" />);
     expect(screen.queryByText("Estado")).toBeNull();

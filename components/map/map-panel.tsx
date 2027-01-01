@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { fmtInt, fmtPct, normalize } from "@/lib/format";
+import { closeCall } from "@/lib/close-call";
+import { fmtInt, fmtPct, fmtVotes, normalize } from "@/lib/format";
 import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
 import type { Municipality, Tally } from "@/types";
 import type { Candidate } from "@/types";
@@ -120,7 +121,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
         <p className="text-sm text-ink-2">
           {winner(t) === "tie"
             ? "Votos iguais."
-            : `Diferença: ${fmtInt(Math.abs(m))} votos (${fmtPct(Math.abs(marginPp(t)))}) a favor de ${m > 0 ? "Lula" : "Flávio Bolsonaro"}.`}
+            : `Diferença: ${fmtVotes(Math.abs(m))} (${fmtPct(Math.abs(marginPp(t)))}) a favor de ${m > 0 ? "Lula" : "Flávio Bolsonaro"}.`}
         </p>
       </div>
 
@@ -175,6 +176,7 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
               {list.map((x) => {
                 const pc = validPct(x);
                 const win = winner(x);
+                const close = closeCall(x, 1);
                 return (
                   <li key={x.ibge} style={{ contentVisibility: "auto", containIntrinsicSize: "0 32px" }}>
                     <button
@@ -186,9 +188,12 @@ export const MapPanel = ({ entity, uf, candidates, municipalities, munisLoading,
                       className={`flex w-full items-center justify-between gap-2 border-b border-line px-1.5 py-1.5 text-left text-sm hover:bg-surface-2 ${selectedIbge === x.ibge ? "bg-surface-2 font-semibold" : ""}`}
                     >
                       <span className="truncate">{x.name}</span>
-                      <span className="font-data flex shrink-0 items-center gap-1.5 text-xs">
-                        <span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: win === "lula" ? "var(--lula)" : win === "flavio" ? "var(--flavio)" : "var(--ink-3)" }} aria-hidden="true" />
-                        L {fmtPct(pc.lula, 1)} · F {fmtPct(pc.flavio, 1)}
+                      <span className="font-data shrink-0 text-right text-xs">
+                        <span className="flex items-center justify-end gap-1.5">
+                          <span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: win === "lula" ? "var(--lula)" : win === "flavio" ? "var(--flavio)" : "var(--ink-3)" }} aria-hidden="true" />
+                          L {fmtPct(pc.lula, 1)} · F {fmtPct(pc.flavio, 1)}
+                        </span>{" "}
+                        {close ? <span className="block text-ink-2">{close}</span> : null}
                       </span>
                     </button>
                   </li>

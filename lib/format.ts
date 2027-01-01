@@ -1,6 +1,9 @@
 const nf = new Intl.NumberFormat("pt-BR");
 export const fmtInt = (n: number): string => nf.format(Math.round(n));
 
+/** Contagem de votos com a palavra no número certo: `1 voto`, `2.366 votos`. */
+export const fmtVotes = (n: number): string => `${fmtInt(n)} ${Math.round(n) === 1 ? "voto" : "votos"}`;
+
 export function fmtPct(n: number, digits = 2): string {
   return `${n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }

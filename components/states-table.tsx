@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { REGIONS } from "@/lib/meta";
 import { fmtInt, fmtPct, normalize } from "@/lib/format";
-import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner } from "@/lib/stats";
+import { marginPp, voteMargin, abstentionPct, turnoutPct, validPct, winner, WINNER_LABEL } from "@/lib/stats";
 import type { State, Region } from "@/types";
 import { SplitBar } from "@/components/split-bar";
 
@@ -87,7 +87,6 @@ export const StatesTable = ({ states }: Props) => {
           <tbody>
             {rows.map((e) => {
               const p = validPct(e);
-              const w = winner(e);
               return (
                 <tr key={e.uf} className="border-t border-line hover:bg-surface-2/60">
                   <th scope="row" className="px-3 py-2.5 pl-5 text-left font-semibold whitespace-nowrap">
@@ -100,7 +99,7 @@ export const StatesTable = ({ states }: Props) => {
                   <td className="font-data px-3 py-2.5 font-semibold text-flavio">{fmtPct(p.flavio)}</td>
                   <td className="font-data px-3 py-2.5 text-right">{fmtInt(e.flavio)}</td>
                   <td className="font-data px-3 py-2.5 text-right whitespace-nowrap">
-                    {fmtInt(Math.abs(voteMargin(e)))} <span className="text-ink-3">({fmtPct(Math.abs(marginPp(e)), 1)}, {w === "lula" ? "Lula" : "Flávio"})</span>
+                    {fmtInt(Math.abs(voteMargin(e)))} <span className="text-ink-3">({fmtPct(Math.abs(marginPp(e)), 1)}, {WINNER_LABEL[winner(e)]})</span>
                   </td>
                   <td className="font-data px-3 py-2.5 text-right text-ink-2">{fmtPct(turnoutPct(e), 1)}</td>
                   <td className="font-data px-3 py-2.5 pr-5 text-right text-ink-2">{fmtPct(abstentionPct(e), 1)}</td>

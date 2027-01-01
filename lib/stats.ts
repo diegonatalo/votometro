@@ -22,6 +22,8 @@ export type Winner = "lula" | "flavio" | "tie";
 export function winner(t: Pair): Winner {
   return t.lula === t.flavio ? "tie" : t.lula > t.flavio ? "lula" : "flavio";
 }
+/** Quem ficou à frente, em texto curto. */
+export const WINNER_LABEL: Record<Winner, string> = { lula: "Lula", flavio: "Flávio", tie: "empate" };
 
 export const turnoutPct = (t: Tally): number => (t.eligible ? (t.turnout / t.eligible) * 100 : 0);
 export const abstentionPct = (t: Tally): number => (t.eligible ? (t.abstentions / t.eligible) * 100 : 0);
