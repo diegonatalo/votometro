@@ -65,6 +65,26 @@ test.describe("larguras intermediárias em /app", () => {
   }
 });
 
+// Com "50,0%" dos dois lados, só a cor diria quem ficou à frente.
+for (const width of [320, 1280]) {
+  test(`o município quase empatado diz quem ficou à frente na lista, em ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/app");
+    const state = page.getByRole("button", { name: /^Paraná: Lula/ });
+    await state.focus();
+    await page.keyboard.press("Enter");
+    await expect(state).toHaveAttribute("aria-current", "true");
+
+    const list = page.getByRole("list", { name: "Lista de municípios" });
+    const close = list.getByRole("button", { name: "Altamira do Paraná L 50,0% · F 50,0% Lula à frente por 1 voto", exact: true });
+    await close.scrollIntoViewIfNeeded();
+    await expect(close.getByText("Lula à frente por 1 voto")).toBeVisible();
+    await expect(list.getByRole("button", { name: "Marquinho L 50,0% · F 50,0% Empate: votos iguais", exact: true })).toBeAttached();
+    await expectNoHorizontalScroll(page);
+    await expectNoA11yViolations(page);
+  });
+}
+
 test.describe("foco", () => {
   test("a landing começa pelo Pular para o conteúdo", async ({ page }) => {
     await page.goto("/");
