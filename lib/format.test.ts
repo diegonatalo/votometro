@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { fmtCompact, fmtInt, fmtPct, fmtPp, normalize } from "@/lib/format";
+import { fmtCompact, fmtInt, fmtPct, fmtPp, fmtVotes, normalize } from "@/lib/format";
 
 describe("fmtInt", () => {
   it("usa separador de milhar brasileiro e arredonda", () => {
     expect(fmtInt(64_256_232)).toBe("64.256.232");
     expect(fmtInt(1234.6)).toBe("1.235");
+  });
+});
+
+describe("fmtVotes", () => {
+  it("põe a palavra no número certo", () => {
+    expect(fmtVotes(1)).toBe("1 voto");
+    expect(fmtVotes(0)).toBe("0 votos");
+    expect(fmtVotes(2366)).toBe("2.366 votos");
   });
 });
 

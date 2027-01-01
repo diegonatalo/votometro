@@ -1,4 +1,4 @@
-const SMALL = new Set(["DE", "DA", "DO", "DAS", "DOS", "E", "NA", "NO", "NAS", "NOS"]);
+const SMALL = new Set(["DE", "DA", "DO", "DAS", "DOS", "DEL", "E", "NA", "NO", "NAS", "NOS"]);
 /** Numerais romanos até 39, como em "Pio XII". */
 const ROMAN = /^(?=.)X{0,3}(IX|IV|V?I{0,3})$/;
 

@@ -7,6 +7,7 @@ import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } f
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent} from "react";
 import type { Topology } from "topojson-specification";
 import { colorForPctLula, NEUTRAL_FILL } from "@/lib/colors";
+import { closeCall } from "@/lib/close-call";
 import { fmtInt, fmtPct } from "@/lib/format";
 import { BASE, buildMuniShapes, buildStateShapes, GridIndex, makeProjection, featuresOf, type MuniShape, type StateShape } from "@/lib/map-geo";
 import { validPct } from "@/lib/stats";
@@ -369,7 +370,8 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
         const tally = b?.byIbge.get(m.ibge);
         if (!tally) return;
         const p = validPct(tally);
-        setAnnounce(`${m.name}, ${m.uf} selecionado. Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)} dos votos válidos.`);
+        const close = closeCall(tally, 2);
+        setAnnounce(`${m.name}, ${m.uf} selecionado. Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)} dos votos válidos.${close ? ` ${close}.` : ""}`);
       });
       setAnnounce(`${m.name}, ${m.uf} selecionado.`);
     },
@@ -572,6 +574,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                           // com um estado aberto, o Tab para só nele; as setas vão aos outros
                           tabIndex={!sel.uf || selected ? 0 : -1}
                           role="button"
+                          aria-current={selected}
                           aria-label={e ? `${e.name}: Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)}` : s.uf}
                           onKeyDown={(ev) => onStateKey(ev, s.uf)}
                           onFocus={(ev) => onStateFocus(ev.currentTarget, s)}

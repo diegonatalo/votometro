@@ -7,7 +7,7 @@ it.each([
   ["PEDRO II", "Pedro II"],
   ["PIO IX", "Pio IX"],
   ["MORRO CABEÇA NO TEMPO", "Morro Cabeça no Tempo"],
-  ["SÃO JOÃO DEL REI", "São João Del Rei"],
+  ["SÃO JOÃO DEL REI", "São João del Rei"],
   ["OLHO D'ÁGUA DAS FLORES", "Olho D'Água das Flores"],
   ["GUAJARÁ-MIRIM", "Guajará-Mirim"],
 ])("%s vira %s", (raw, name) => expect(titleCase(raw)).toBe(name));

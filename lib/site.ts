@@ -1,7 +1,10 @@
 import { CUTOFF_MIN } from "@/lib/overtime-cutoff";
 
-/** URL pública do site. Para outro domínio, defina NEXT_PUBLIC_SITE_URL no build. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://votometrobr.vercel.app").replace(/\/+$/, "");
+/**
+ * URL pública do site. Para outro domínio, defina NEXT_PUBLIC_SITE_URL no build.
+ * Com `||`, a variável vazia também fica com o padrão.
+ */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://votometrobr.vercel.app").replace(/\/+$/, "");
 export const SITE_NAME = "Votômetro";
 
 /** Repositório público, no rodapé. */

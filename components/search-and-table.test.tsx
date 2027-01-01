@@ -154,6 +154,14 @@ describe("StatesTable", () => {
     expect(names()[0]).toBe("São Paulo");
   });
 
+  it("a margem diz quem ficou à frente, e o empate é empate", () => {
+    render(<StatesTable states={[...states, state("AC", "Acre", "N", 500, 500)]} />);
+    const row = (name: RegExp) => within(screen.getByRole("table")).getByRole("row", { name });
+    expect(row(/Bahia/)).toHaveTextContent("(40,0%, Lula)");
+    expect(row(/São Paulo/)).toHaveTextContent("(20,0%, Flávio)");
+    expect(row(/Acre/)).toHaveTextContent("(0,0%, empate)");
+  });
+
   it("filtra por região e por busca sem acento ou pela sigla", async () => {
     render(<StatesTable states={states} />);
     await userEvent.click(within(screen.getByRole("group", { name: "Filtrar por região" })).getByRole("button", { name: "Nordeste" }));
