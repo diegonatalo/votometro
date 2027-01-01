@@ -574,6 +574,7 @@ export const BrazilMap = ({ states, topo, national, meta, candidates }: Props) =
                           // com um estado aberto, o Tab para só nele; as setas vão aos outros
                           tabIndex={!sel.uf || selected ? 0 : -1}
                           role="button"
+                          aria-current={selected}
                           aria-label={e ? `${e.name}: Lula ${fmtPct(p.lula)}, Flávio Bolsonaro ${fmtPct(p.flavio)}` : s.uf}
                           onKeyDown={(ev) => onStateKey(ev, s.uf)}
                           onFocus={(ev) => onStateFocus(ev.currentTarget, s)}
